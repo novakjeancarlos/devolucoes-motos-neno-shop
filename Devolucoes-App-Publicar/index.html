@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Conferência de Devoluções · Motos Neno</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--mut:#6b7280;--line:#e5e7eb;--pri:#c8102e;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:#111827;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1}
+header small{display:block;font-weight:400;opacity:.65;font-size:12px}
+header button{background:transparent;border:0;color:#fff;font-size:22px;padding:6px 10px;border-radius:10px}
+main{padding:14px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+h2{font-size:15px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.row>.fix{flex:0 0 auto}
+.btn{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:600 16px system-ui;padding:12px;text-align:center}
+.btn.sec{background:#e5e7eb;color:var(--ink)}.btn.ghost{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+.btn.sm{min-height:42px;font-size:14px;width:auto;padding:8px 14px}
+.btn[disabled]{opacity:.4}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid #d1d5db;background:#fff;border-radius:999px;padding:10px 16px;font:600 14px system-ui;color:var(--ink)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.badge{display:inline-block;font:700 11px system-ui;padding:3px 9px;border-radius:999px;background:#e5e7eb;color:#374151;text-transform:uppercase}
+.badge.ok{background:#dcfce7;color:var(--ok)}.badge.bad{background:#fee2e2;color:var(--bad)}.badge.warn{background:#fef3c7;color:var(--warn)}
+.li{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.li:first-child{border-top:0}
+.li .t{flex:1;min-width:0}.li .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .t span{font-size:13px;color:var(--mut)}
+.stats{display:flex;gap:8px;margin-bottom:12px}.stat{flex:1;background:var(--card);border-radius:var(--r);padding:12px;text-align:center}.stat b{font-size:24px;display:block}.stat span{font-size:12px;color:var(--mut)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.th{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:#ddd}.th img,.th video{width:100%;height:100%;object-fit:cover;display:block}
+.th .x{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:50%;width:24px;height:24px;font-size:14px;line-height:1}
+.step{display:flex;gap:10px;align-items:flex-start}.dot{flex:0 0 26px;height:26px;border-radius:50%;background:#e5e7eb;color:#6b7280;display:grid;place-items:center;font:700 14px system-ui}.dot.done{background:var(--ok);color:#fff}
+.step .t{flex:1;min-width:0}.step .t b{display:block}.step .t span{font-size:13px;color:var(--mut)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.seg button{min-height:46px;border:1.5px solid #d1d5db;background:#fff;border-radius:10px;font:600 14px system-ui;color:var(--ink)}
+.seg button.on.ok{background:var(--ok);border-color:var(--ok);color:#fff}.seg button.on.bad{background:var(--bad);border-color:var(--bad);color:#fff}.seg button.on.warn{background:var(--warn);border-color:var(--warn);color:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.bar>div{max-width:640px;margin:0 auto}
+.pend{font-size:13px;color:var(--warn);margin:0 0 8px}
+pre{white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,Menlo,monospace;background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 10px}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:12px}
+#modal.on{display:flex}#modal img,#modal video{max-width:100%;max-height:78vh;border-radius:8px}
+.note{font-size:13px;color:var(--mut)}
+.demo{font-size:12px;color:var(--warn);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button id="hb" data-act="voltar" style="display:none" aria-label="Voltar">‹</button>
+  <h1 id="ht">Devoluções<small>Motos Neno</small></h1>
+  <button data-act="cfg" aria-label="Configurações">⚙</button>
+</header>
+<main id="app"></main>
+<div id="bar" class="bar" style="display:none"><div id="barc"></div></div>
+<div id="toast"></div>
+<div id="modal"></div>
+
+<script>
+'use strict';
+/* ---------- utilidades ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtDT = d => { d = new Date(d); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const ymd = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); }
+
+/* ---------- configuração (localStorage) ---------- */
+let cfg = {};
+try { cfg = JSON.parse(localStorage.getItem('neno-cfg') || '{}'); } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem('neno-cfg', JSON.stringify(cfg)); } catch (e) {} };
+
+/* ---------- armazenamento (IndexedDB, com fallback em memória) ---------- */
+let idb = null; const mem = new Map();
+function openDB() {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('neno-devolucoes', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('dev', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+async function put(rec) {
+  mem.set(rec.id, rec);
+  if (!idb) return;
+  await new Promise(r => { try { const tx = idb.transaction('dev', 'readwrite'); tx.objectStore('dev').put(rec); tx.oncomplete = tx.onerror = tx.onabort = () => r(); } catch (e) { r(); } });
+}
+async function all() {
+  if (!idb) return [...mem.values()];
+  return new Promise(r => { try { const q = idb.transaction('dev').objectStore('dev').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([...mem.values()]); } catch (e) { r([...mem.values()]); } });
+}
+const urls = new Map();
+const urlOf = o => { if (!urls.has(o.id)) urls.set(o.id, URL.createObjectURL(o.blob)); return urls.get(o.id); };
+
+/* ---------- estado ---------- */
+const MPS = ['Mercado Livre', 'Shopee', 'Site próprio'];
+const STATUS = [['ok', 'Correto', 'ok'], ['diferente', 'Produto diferente', 'bad'], ['faltando', 'Faltando', 'bad'], ['avariado', 'Avariado / usado', 'warn']];
+const STLABEL = Object.fromEntries(STATUS.map(s => [s[0], s[1]]));
+const S = { view: 'home', rec: null, draft: null, tab: 'verificar', vf: null };
+const MOTIVOS = ['Arrependimento / não quis mais', 'Produto errado enviado', 'Incompatível com a moto', 'Defeito / não funciona', 'Avariado no transporte', 'Faltou item / incompleto', 'Outro'];
+const DESTINOS = ['Reestoque (voltou ok)', 'Separar para avaria / descarte', 'Aguardando protocolo no marketplace', 'Devolver ao fornecedor / garantia'];
+const estado = r => r.status !== 'concluida' ? 'andamento' : r.verif ? 'verificada' : 'verificar';
+const nome = r => r.pedido || r.pedidoMkt || (r.nf ? 'NF ' + r.nf : '') || r.rastreio || ('SEM-ID-' + r.id.slice(-4).toUpperCase());
+const resumoItens = r => r.itens.map(i => `${i.cod} ×${i.qtdRec ?? i.qtdEsp}`).join(', ');
+const DEMO = [
+  { cod: 'EXEMPLO-001', desc: 'Item de exemplo (modo demonstração)', qtdEsp: 1 },
+  { cod: 'EXEMPLO-002', desc: 'Outro item de exemplo', qtdEsp: 2 }
+];
+
+function etapas(rec) {
+  const e = [
+    { k: 'fechada', t: 'Embalagem fechada', d: 'Etiqueta de envio visível na caixa' },
+    { k: 'etiqueta', t: 'Etiqueta de envio / NF', d: 'Código de rastreio ou NF legível' },
+    { k: 'aberta', t: 'Conteúdo aberto', d: 'Como o produto chegou, antes de mexer' }
+  ];
+  rec.itens.forEach((it, i) => e.push(it.naoIdent ? { k: 'recebido', t: 'Produto recebido (sem identificação)', d: 'Mostre a peça, a caixa e qualquer código visível' } : { k: 'item' + i, t: 'Peça ' + it.cod, d: it.desc || 'Mostre a peça e o código', item: i }));
+  return e;
+}
+const fotosDe = (rec, k) => rec.fotos.filter(f => f.etapa === k);
+function labelEtapa(rec, k) {
+  if (k === 'extra') return 'Avarias / extras';
+  if (k === 'recebido') return 'Produto recebido (sem identificação)';
+  const e = etapas(rec).find(x => x.k === k); return e ? e.t : k;
+}
+function pendencias(rec) {
+  const p = [];
+  etapas(rec).forEach(e => { if (!fotosDe(rec, e.k).length) p.push('foto: ' + e.t); });
+  rec.itens.forEach(it => {
+    if (it.naoIdent) return;
+    if (!it.status) p.push('conferir: ' + it.cod);
+    else if (it.status !== 'ok' && !(it.obs || '').trim()) p.push('observação: ' + it.cod);
+  });
+  return p;
+}
+
+/* ---------- câmera, foto, vídeo ---------- */
+function pick(accept, capture) {
+  return new Promise(res => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.style.display = 'none';
+    if (capture) i.setAttribute('capture', 'environment');
+    document.body.appendChild(i);
+    i.onchange = () => { res(i.files[0] || null); setTimeout(() => i.remove(), 500); };
+    i.click();
+  });
+}
+async function carimbar(file, rec) {
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * sc), h = Math.round(bmp.height * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, w, h);
+  const fs = Math.max(14, Math.round(w / 42)), bh = Math.round(fs * 1.9);
+  x.fillStyle = 'rgba(0,0,0,.62)'; x.fillRect(0, h - bh, w, bh);
+  x.fillStyle = '#fff'; x.font = `600 ${fs}px sans-serif`; x.textBaseline = 'middle';
+  x.fillText(`${nome(rec)} · ${rec.marketplace} · ${fmtDT(new Date())} · ${rec.operador}`, fs * .6, h - bh / 2, w - fs * 1.2);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
+}
+
+/* ---------- leitor de código ---------- */
+async function scan() {
+  if (!('BarcodeDetector' in window)) return toast('Leitor não suportado neste aparelho. Digite o número.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  catch (e) { return toast('Sem permissão para usar a câmera.'); }
+  const m = $('#modal');
+  m.innerHTML = '<video id="sv" playsinline muted></video><button class="btn sec sm" data-act="fechar">Cancelar</button>';
+  m.classList.add('on');
+  const v = $('#sv'); v.srcObject = stream; await v.play();
+  const det = new BarcodeDetector();
+  let on = true;
+  const stop = () => { on = false; stream.getTracks().forEach(t => t.stop()); m.classList.remove('on'); m.innerHTML = ''; };
+  scan.stop = stop;
+  (async function loop() {
+    while (on) {
+      try {
+        const r = await det.detect(v);
+        if (r.length) { const val = r[0].rawValue; stop(); const el = $('#ped'); if (el) el.value = val; toast('Lido: ' + val); return; }
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 250));
+    }
+  })();
+}
+
+/* ---------- consulta de pedido ---------- */
+const mapItens = l => (l || []).map(i => ({ cod: String(i.cod ?? i.codigo ?? ''), desc: i.desc ?? i.descricao ?? '', qtdEsp: Number(i.qtd ?? i.quantidade) || 1 }));
+const normMp = m => { m = String(m || '').toLowerCase(); return m.includes('mercado') ? 'Mercado Livre' : m.includes('shopee') ? 'Shopee' : m.includes('site') ? 'Site próprio' : ''; };
+const fmtD = x => String(x || '').slice(0, 10).split('-').reverse().join('/');
+/* retorna {itens, pedido, pedidoMkt, nf, marketplace}, {naoEncontrado, baseAte} ou undefined (sem servidor); lança erro com mensagem */
+async function lookupPedido(codigo) {
+  if (cfg.syncUrl && cfg.syncToken) {
+    const j = await srv({ acao: 'pedido', codigo });
+    if (!j.encontrado) return { naoEncontrado: true, baseAte: j.baseAte || '' };
+    return { itens: mapItens(j.itens), pedido: j.pedido || '', pedidoMkt: j.pedidoMkt || '', nf: j.nf || '', marketplace: normMp(j.marketplace) };
+  }
+  return undefined;
+}
+const msgNaoAchou = r => `Não encontrei na base${r.baseAte ? ' (vai até ' + fmtD(r.baseAte) + ')' : ''}. Confira o número, atualize a base ou siga sem identificar.`;
+async function buscarItens() {
+  syncDraft();
+  const d = S.draft, cod = d.pedido.trim() || (d.nf || '').trim() || (d.rastreio || '').trim();
+  if (!cod) return toast('Informe o pedido, a NF ou o rastreio.');
+  try {
+    const r = await lookupPedido(cod);
+    if (r === undefined) { d.itens = DEMO.map(x => ({ ...x })); d.demo = true; toast('Modo demonstração: configure o servidor em ⚙ para buscar os pedidos.'); }
+    else if (r.naoEncontrado) toast(msgNaoAchou(r));
+    else {
+      d.itens = r.itens; d.demo = false; d.pedido = r.pedido || d.pedido; d.pedidoMkt = r.pedidoMkt; d.nf = r.nf || d.nf;
+      if (r.marketplace) d.marketplace = r.marketplace;
+      toast('Pedido encontrado: ' + r.itens.length + ' item(ns).');
+    }
+  } catch (e) { toast(String(e.message || e).slice(0, 90)); }
+  render();
+}
+function syncIdent() {
+  const r = S.rec; if (!r) return; const a = $('#ipd'), b = $('#inf'), c = $('#irt');
+  if (a) r.pedido = a.value.trim(); if (b) r.nf = b.value.trim(); if (c) r.rastreio = c.value.trim();
+}
+function syncVf() {
+  const v = S.vf; if (!v) return; const a = $('#vpor'), b = $('#vdest'), c = $('#vobs');
+  if (a) v.por = a.value; if (b) v.destino = b.value; if (c) v.obs = c.value;
+}
+function syncDraft() {
+  const d = S.draft; if (!d) return;
+  const op = $('#op'), pe = $('#ped'), nf = $('#nf'), mo = $('#mot'), mb = $('#mobs'), rt = $('#rt');
+  if (op) d.operador = op.value; if (pe) d.pedido = pe.value; if (nf) d.nf = nf.value; if (rt) d.rastreio = rt.value; if (mo) d.motivo = mo.value; if (mb) d.motivoObs = mb.value;
+}
+
+/* ---------- telas ---------- */
+const V = {};
+function setHeader(title, back) {
+  $('#ht').innerHTML = esc(title) + '<small>Motos Neno</small>';
+  $('#hb').style.display = back ? '' : 'none';
+}
+function setBar(html) { const b = $('#bar'); b.style.display = html ? '' : 'none'; $('#barc').innerHTML = html || ''; }
+
+V.home = async () => {
+  setHeader('Devoluções', false);
+  const recs = (await all()).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
+  const c = { verificar: 0, andamento: 0, verificada: 0 }; recs.forEach(r => c[estado(r)]++);
+  const hoje = recs.filter(r => ymd(r.criadaEm) === ymd(new Date()));
+  const dv = hoje.filter(r => r.verif ? r.verif.resultado === 'problema' : r.divergencia).length;
+  const pend = recs.filter(r => r.status === 'concluida' && r.syncDirty).length;
+  const lista = S.tab === 'todas' ? recs : recs.filter(r => estado(r) === S.tab);
+  const tabs = [['verificar', 'A verificar', c.verificar], ['andamento', 'Em andamento', c.andamento], ['verificada', 'Verificadas', c.verificada], ['todas', 'Todas', recs.length]];
+  setBar(`<button class="btn" data-act="novo">+ Nova devolução</button>`);
+  const badge = r => { const e = estado(r); return e === 'andamento' ? '<span class="badge warn">Em andamento</span>' : e === 'verificar' ? `<span class="badge ${r.divergencia || r.itens.some(i => i.naoIdent) ? 'bad' : 'warn'}">${r.itens.some(i => i.naoIdent) ? 'Identificar pedido' : r.divergencia ? 'Verificar · divergência' : 'Verificar'}</span>` : `<span class="badge ${r.verif.resultado === 'ok' ? 'ok' : 'bad'}">${r.verif.resultado === 'ok' ? 'Verificada · ok' : 'Verificada · problema'}</span>`; };
+  return `<div class="stats"><div class="stat"><b>${hoje.length}</b><span>hoje</span></div><div class="stat"><b style="color:var(--warn)">${c.verificar}</b><span>a verificar</span></div><div class="stat"><b style="color:var(--bad)">${dv}</b><span>com problema (hoje)</span></div></div>
+  <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><div class="note" style="flex:1">${!cfg.syncUrl ? 'Sincronização com o Drive não configurada (dados só neste aparelho).' : pend ? `⟳ ${pend} registro(s) aguardando envio ao Drive` : '✓ Tudo sincronizado com o Drive'}</div>${cfg.syncUrl && pend ? '<button class="btn sm" data-act="sync">Enviar agora</button>' : ''}</div>
+  <div class="chips" style="margin-bottom:12px">${tabs.map(t => `<button class="chip ${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
+  <div class="card">${lista.length ? lista.slice(0, 80).map(r => `
+    <div class="li" data-act="abrir" data-id="${r.id}"><div class="t"><b>${esc(nome(r))}${r.pedido && r.nf ? ' · NF ' + esc(r.nf) : ''}</b><span>${esc(resumoItens(r))}</span><span>${esc(r.motivo || 'sem motivo')} · ${esc(r.marketplace)} · ${fmtDT(r.criadaEm)}</span></div>${badge(r)}</div>`).join('') : '<p class="note">Nada nesta lista.</p>'}</div>
+  ${recs.length ? '<button class="btn sec" data-act="csv">Exportar planilha (CSV)</button>' : ''}`;
+};
+
+V.new = () => {
+  setHeader('Nova devolução', true);
+  const d = S.draft;
+  setBar(`<button class="btn" data-act="iniciar">Iniciar conferência</button>`);
+  return `<div class="card">
+    <label>Quem está abrindo</label><input id="op" value="${esc(d.operador)}" placeholder="Seu nome" autocomplete="off">
+    <label>Marketplace</label><div class="chips">${MPS.map(m => `<button class="chip ${d.marketplace === m ? 'on' : ''}" data-act="mp" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+    <label>Pedido (Magazord ou marketplace)</label>
+    <div class="row"><input id="ped" value="${esc(d.pedido)}" placeholder="Digite ou escaneie" inputmode="text" autocomplete="off"><button class="btn sec fix" style="width:auto" data-act="scan">📷 Ler</button></div>
+    <label>Número da nota fiscal (opcional)</label><input id="nf" value="${esc(d.nf)}" placeholder="NF de venda ou de devolução" inputmode="numeric" autocomplete="off">
+    <label>Código de rastreio / outro identificador (opcional)</label><input id="rt" value="${esc(d.rastreio)}" placeholder="Da etiqueta de envio" autocomplete="off">
+    <div style="margin-top:12px"><button class="btn ghost" data-act="buscar">Buscar itens do pedido</button></div>
+    ${d.pedidoMkt ? `<p class="note" style="margin:8px 0 0">Pedido no marketplace: <b>${esc(d.pedidoMkt)}</b></p>` : '<p class="note" style="margin:8px 0 0">Funciona com o pedido do Magazord, o pedido do marketplace ou a NF. O rastreio não consta no relatório.</p>'}
+    <div style="margin-top:10px"><button class="chip ${d.semId ? 'on' : ''}" data-act="semid">Não consigo identificar o pedido</button></div>${d.semId ? '<p class="note">Será aberta sem identificação. As fotos e os dados vão para o Drive agora, e o pedido é identificado na verificação.</p>' : ''}</div>
+  <div class="card"><h2>Motivo da devolução</h2>
+    <select id="mot"><option value="">Selecione o motivo</option>${MOTIVOS.map(m => `<option ${d.motivo === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
+    <label>Detalhe informado pelo cliente (opcional)</label><textarea id="mobs" placeholder="Ex.: cliente diz que não serviu na moto">${esc(d.motivoObs)}</textarea></div>
+  <div class="card"><h2>Itens esperados ${d.demo ? '<span class="demo">· EXEMPLO</span>' : ''}</h2>
+    ${d.itens.length ? d.itens.map((it, i) => `<div class="li"><div class="t"><b>${esc(it.cod)}</b><span>${esc(it.desc)} · qtd ${it.qtdEsp}</span></div><button class="btn sec sm" data-act="rmitem" data-i="${i}">Remover</button></div>`).join('') : '<p class="note">Busque o pedido ou adicione os itens abaixo.</p>'}
+    <h2 style="margin-top:14px">Adicionar item manualmente</h2>
+    <div class="row"><input id="ic" placeholder="Código"><input id="iq" type="number" min="1" value="1" style="max-width:80px"></div>
+    <input id="id" placeholder="Descrição (opcional)" style="margin-top:8px">
+    <button class="btn sec" style="margin-top:8px" data-act="additem">Adicionar</button></div>`;
+};
+
+V.work = () => {
+  const rec = S.rec; setHeader('Pedido ' + nome(rec), true);
+  const pend = pendencias(rec);
+  setBar(`${pend.length ? `<p class="pend">Falta: ${esc(pend.slice(0, 3).join(' · '))}${pend.length > 3 ? ` +${pend.length - 3}` : ''}</p>` : ''}<button class="btn" data-act="concluir" ${pend.length ? 'disabled' : ''}>Concluir conferência</button>`);
+  const thumbs = list => list.length ? `<div class="thumbs">${list.map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"><button class="x" data-act="rmfoto" data-id="${f.id}">×</button></div>`).join('')}</div>` : '';
+  return `<div class="card"><h2>1 · Fotos (antes de mexer em qualquer coisa)</h2>
+    ${etapas(rec).map(e => { const fs = fotosDe(rec, e.k); return `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${fs.length ? 'done' : ''}">${fs.length ? '✓' : ''}</div><div class="t"><b>${esc(e.t)}</b><span>${esc(e.d)}</span></div><button class="btn sm" data-act="foto" data-k="${e.k}">📷</button></div>${thumbs(fs)}</div>`; }).join('')}
+    <div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${fotosDe(rec, 'extra').length ? 'done' : ''}">${fotosDe(rec, 'extra').length ? '✓' : ''}</div><div class="t"><b>Avarias / extras (opcional)</b><span>Danos, itens a mais, peça usada</span></div><button class="btn sec sm" data-act="foto" data-k="extra">📷</button></div>${thumbs(fotosDe(rec, 'extra'))}</div>
+    <div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${rec.video ? 'done' : ''}">${rec.video ? '✓' : ''}</div><div class="t"><b>Vídeo da abertura (recomendado)</b><span>Grave a caixa sendo aberta, mostrando a etiqueta</span></div><button class="btn sec sm" data-act="video">🎥</button></div>
+    ${rec.video ? `<div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video><button class="x" data-act="rmvideo">×</button></div></div>` : ''}</div></div>
+  <div class="card"><h2>2 · Conferência dos itens</h2>
+    ${rec.itens.map((it, i) => it.naoIdent ? `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>Produto sem identificação</b><div class="note">Será identificado na verificação. Descreva o que vê, se quiser.</div><textarea data-f="obs" data-i="${i}" placeholder="Ex.: caixa Yamaha, sem etiqueta">${esc(it.obs || '')}</textarea></div>` : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado: ${it.qtdEsp}</div>
+      <div class="seg">${STATUS.map(s => `<button class="${it.status === s[0] ? 'on ' + s[2] : ''}" data-act="status" data-i="${i}" data-v="${s[0]}">${s[1]}</button>`).join('')}</div>
+      ${it.status ? `<label>Quantidade recebida</label><input type="number" min="0" inputmode="numeric" value="${it.qtdRec ?? ''}" data-f="qtdRec" data-i="${i}">
+      <label>Observação ${it.status !== 'ok' ? '(obrigatória)' : '(opcional)'}</label><textarea data-f="obs" data-i="${i}" placeholder="Ex.: veio peça de outro modelo">${esc(it.obs || '')}</textarea>` : ''}</div>`).join('')}</div>`;
+};
+
+function protocolo(rec) {
+  const dv = rec.itens.filter(i => i.status && i.status !== 'ok');
+  const linhas = rec.itens.map(i => `- ${i.cod}${i.desc ? ' (' + i.desc + ')' : ''}: esperado ${i.qtdEsp}, recebido ${i.qtdRec ?? '-'} → ${STLABEL[i.status] || 'não conferido'}${i.obs ? '. ' + i.obs : ''}`);
+  return `SOLICITAÇÃO DE ANÁLISE DE DEVOLUÇÃO\nPedido: ${rec.pedido || 'NÃO IDENTIFICADO'}${rec.pedidoMkt ? ' | Pedido marketplace ' + rec.pedidoMkt : ''}${rec.nf ? ' | NF ' + rec.nf : ''}${rec.rastreio ? ' | Rastreio ' + rec.rastreio : ''} | ${rec.marketplace}\nMotivo informado: ${rec.motivo || '-'}${rec.motivoObs ? ' (' + rec.motivoObs + ')' : ''}\nRecebida e aberta em ${fmtDT(rec.criadaEm)} por ${rec.operador}\n\nResultado da conferência: ${dv.length ? 'DIVERGÊNCIA ENCONTRADA' : 'sem divergências'}\n${linhas.join('\n')}${rec.verif ? `\n\nVerificação em ${fmtDT(rec.verif.em)} por ${rec.verif.por}: ${rec.verif.resultado === 'ok' ? 'voltou como esperado' : 'PROBLEMA'}${rec.verif.obs ? '. ' + rec.verif.obs : ''}` : ''}\n\nEvidências: ${rec.fotos.length} fotos com data/hora${rec.video ? ' e vídeo da abertura' : ''} (embalagem fechada, etiqueta, conteúdo aberto e peças).`;
+}
+
+V.detail = () => {
+  const rec = S.rec, v = rec.verif, vf = S.vf || { por: '', resultado: '', destino: '', obs: '' };
+  setHeader('Pedido ' + nome(rec), true);
+  setBar(v ? `<button class="btn" data-act="exportar">Exportar pacote de evidências (ZIP)</button>` : `<button class="btn" data-act="confirmarverif">Confirmar verificação</button>`);
+  const ks = [...new Set(rec.fotos.map(f => f.etapa))];
+  const naoId = rec.itens.some(i => i.naoIdent);
+  const identCard = v ? '' : `<div class="card"><h2>${naoId ? 'Identificar o pedido' : 'Identificação do pedido'}</h2>
+    ${naoId ? '<p class="pend">Aberto sem identificação. Descubra o pedido pelas fotos, etiqueta ou NF e preencha abaixo.</p>' : ''}
+    <label>Pedido (Magazord ou marketplace)</label><input id="ipd" value="${esc(rec.pedido)}" autocomplete="off">
+    <div class="row"><div><label>NF</label><input id="inf" value="${esc(rec.nf || '')}" autocomplete="off"></div><div><label>Rastreio</label><input id="irt" value="${esc(rec.rastreio || '')}" autocomplete="off"></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="idbuscar">Buscar itens</button><button class="btn sec" data-act="idsalvar">Salvar dados</button></div>
+    <h2 style="margin-top:16px">Adicionar produto manualmente</h2>
+    <div class="row"><input id="iic" placeholder="Código"><input id="iiq" type="number" min="1" value="1" style="max-width:80px"></div>
+    <input id="iid" placeholder="Descrição (opcional)" style="margin-top:8px"><button class="btn sec" style="margin-top:8px" data-act="idadd">Adicionar</button></div>`;
+  const confCard = (!v && rec.itens.some(i => !i.naoIdent && !i.status)) ? `<div class="card"><h2>Conferir itens identificados</h2>${rec.itens.map((it, i) => (it.naoIdent || it.status) ? '' : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado ${it.qtdEsp}</div><div class="seg">${STATUS.map(x => `<button data-act="status" data-i="${i}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div></div>`).join('')}</div>` : '';
+  return `<div class="card"><span class="badge ${rec.divergencia ? 'bad' : 'ok'}">${rec.divergencia ? 'Divergência na abertura' : 'Abertura sem divergência'}</span>
+    <p style="margin:8px 0 0"><b>${esc(nome(rec))}${rec.pedido && rec.nf ? ' · NF ' + esc(rec.nf) : ''}${rec.rastreio ? ' · Rastreio ' + esc(rec.rastreio) : ''}</b>${rec.pedidoMkt && rec.pedidoMkt !== nome(rec) ? '<br><span class="note">Pedido no marketplace: ' + esc(rec.pedidoMkt) + '</span>' : ''}<br>${esc(rec.marketplace)} · ${fmtDT(rec.criadaEm)} · aberta por ${esc(rec.operador)}</p>
+    ${rec.pastaUrl ? `<p style="margin:8px 0 0"><a href="${esc(rec.pastaUrl)}" target="_blank" rel="noopener">Abrir pasta no Drive</a></p>` : ''}<p style="margin:8px 0 0"><span class="note">Motivo da devolução</span><br><b>${esc(rec.motivo || '-')}</b>${rec.motivoObs ? '<br>' + esc(rec.motivoObs) : ''}</p></div>
+  <div class="card"><h2>Itens recebidos</h2>${rec.itens.map(i => `<div class="li"><div class="t"><b>${esc(i.cod)}</b><span>${esc(i.desc)} · esperado ${i.qtdEsp} · recebido ${i.qtdRec ?? '-'}${i.obs ? ' · ' + esc(i.obs) : ''}</span></div><span class="badge ${i.naoIdent ? 'warn' : i.status === 'ok' ? 'ok' : 'bad'}">${esc(i.naoIdent ? 'A identificar' : STLABEL[i.status] || '-')}</span></div>`).join('')}</div>
+  <div class="card"><h2>Evidências da abertura</h2>${ks.map(k => `<b style="font-size:14px">${esc(labelEtapa(rec, k))}</b><div class="thumbs" style="margin-bottom:12px">${fotosDe(rec, k).map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"></div>`).join('')}</div>`).join('')}
+    ${rec.video ? `<b style="font-size:14px">Vídeo da abertura</b><div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video></div></div>` : ''}</div>
+  ${identCard}${confCard}
+  ${v ? `<div class="card"><h2>Verificação</h2><span class="badge ${v.resultado === 'ok' ? 'ok' : 'bad'}">${v.resultado === 'ok' ? 'Voltou como esperado' : 'Problema'}</span>
+    <p style="margin:8px 0 0">${fmtDT(v.em)} · por ${esc(v.por)}<br>Destino: <b>${esc(v.destino)}</b>${v.obs ? '<br>' + esc(v.obs) : ''}</p></div>` : `<div class="card"><h2>Verificação</h2>
+    ${rec.divergencia ? '<p class="pend">Na abertura foi registrada divergência. Confira as fotos acima.</p>' : ''}
+    <label>Verificado por</label><input id="vpor" value="${esc(vf.por)}" placeholder="Seu nome">
+    <label>Voltou como esperado?</label><div class="seg"><button class="${vf.resultado === 'ok' ? 'on ok' : ''}" data-act="vres" data-v="ok">Sim, como esperado</button><button class="${vf.resultado === 'problema' ? 'on bad' : ''}" data-act="vres" data-v="problema">Não, há problema</button></div>
+    <label>Destino da peça</label><select id="vdest"><option value="">Selecione</option>${DESTINOS.map(x => `<option ${vf.destino === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <label>Observação ${vf.resultado === 'problema' ? '(obrigatória)' : '(opcional)'}</label><textarea id="vobs" placeholder="O que foi conferido e o que está diferente">${esc(vf.obs)}</textarea></div>`}
+  <div class="card"><h2>Texto para o protocolo</h2><pre id="prot">${esc(protocolo(rec))}</pre><button class="btn sec" data-act="copiar">Copiar texto</button>
+    ${v ? '' : '<button class="btn sec" style="margin-top:8px" data-act="exportar">Exportar pacote de evidências (ZIP)</button>'}</div>`;
+};
+
+V.cfg = () => {
+  setHeader('Configurações', true); setBar('<button class="btn" data-act="salvarcfg">Salvar</button>');
+  return `<div class="card"><label>Operador padrão</label><input id="cop" value="${esc(cfg.operador || '')}" placeholder="Nome">
+    <label>Endereço do servidor Google (sincronização)</label><input id="csu" value="${esc(cfg.syncUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off">
+    <label>Chave de acesso</label><input id="cst" value="${esc(cfg.syncToken || '')}" placeholder="Chave do arquivo Codigo.gs" autocomplete="off">
+    <button class="btn ghost" style="margin-top:10px" data-act="testar">Testar conexão</button>
+    <button class="btn sec" style="margin-top:8px" data-act="linkcfg">Copiar link de configuração para a equipe</button>
+    <p class="note" style="margin-top:6px">O link preenche o endereço e a chave em outro celular. Quem tiver o link consegue configurar o app, então envie só para a equipe.</p>
+    </div><div class="card"><h2>Base de pedidos (Magazord)</h2><p class="note" id="bstat" style="margin:0 0 10px">Carregando…</p>
+    <button class="btn ghost" data-act="atualizarbase">Importar relatório de notas fiscais</button>
+    <p class="note" style="margin-top:8px">Use o relatório "Notas fiscais margem" (analítico), em .xls ou .xlsx. Do relatório saem só pedido, NF, SKU, produto, marca, canal e quantidade: custos e margens não são enviados. Importar de novo atualiza só os pedidos que estão no arquivo e mantém todos os outros.</p></div>`;
+};
+
+async function render() { const h = await V[S.view](); $('#app').innerHTML = h; window.scrollTo(0, 0); }
+function go(v) { S.view = v; return render(); }
+
+/* ---------- ZIP (sem compressão) ---------- */
+const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRCT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0; const d = new Date();
+  const dt = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dd = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const n = enc.encode(f.name), len = f.data.length, c = crc32(f.data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, dt, true); lh.setUint16(12, dd, true);
+    lh.setUint32(14, c, true); lh.setUint32(18, len, true); lh.setUint32(22, len, true); lh.setUint16(26, n.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, n, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, dt, true); ch.setUint16(14, dd, true);
+    ch.setUint32(16, c, true); ch.setUint32(20, len, true); ch.setUint32(24, len, true); ch.setUint16(28, n.length, true); ch.setUint32(42, off, true);
+    cen.push(ch.buffer, n);
+    off += 30 + n.length + len;
+  }
+  let cs = 0; cen.forEach(b => cs += b.byteLength);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: 'application/zip' });
+}
+const bytes = async b => new Uint8Array(await b.arrayBuffer());
+const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+function csvRows(recs) {
+  const h = ['Data abertura', 'Pedido', 'Pedido marketplace', 'NF', 'Rastreio', 'Marketplace', 'Motivo', 'Aberta por', 'Item', 'Descrição', 'Esperado', 'Recebido', 'Resultado na abertura', 'Obs abertura', 'Fotos', 'Situação', 'Verificada por', 'Data verificação', 'Resultado verificação', 'Destino', 'Obs verificação'];
+  const rows = [h];
+  recs.forEach(r => r.itens.forEach(i => rows.push([fmtDT(r.criadaEm), r.pedido || 'NÃO IDENTIFICADO', r.pedidoMkt || '', r.nf || '', r.rastreio || '', r.marketplace, r.motivo || '', r.operador, i.cod, i.desc, i.qtdEsp, i.qtdRec ?? '', STLABEL[i.status] || 'Não conferido', i.obs || '', r.fotos.length,
+    { andamento: 'Em andamento', verificar: 'A verificar', verificada: 'Verificada' }[estado(r)], r.verif ? r.verif.por : '', r.verif ? fmtDT(r.verif.em) : '', r.verif ? (r.verif.resultado === 'ok' ? 'Como esperado' : 'Problema') : '', r.verif ? r.verif.destino : '', r.verif ? r.verif.obs : '']))); 
+  return '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+}
+function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 4000); }
+
+async function exportar() {
+  const rec = S.rec; toast('Montando pacote…');
+  const pasta = `${slug(nome(rec))}_${slug(rec.marketplace)}_${ymd(rec.criadaEm)}`;
+  const enc = new TextEncoder(), files = [];
+  files.push({ name: pasta + '/resumo.txt', data: enc.encode(protocolo(rec)) });
+  files.push({ name: pasta + '/itens.csv', data: enc.encode(csvRows([rec])) });
+  const cont = {};
+  for (const f of rec.fotos) { cont[f.etapa] = (cont[f.etapa] || 0) + 1; files.push({ name: `${pasta}/fotos/${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`, data: await bytes(f.blob) }); }
+  if (rec.video) files.push({ name: `${pasta}/video_abertura.${(rec.video.blob.type || '').includes('mp4') ? 'mp4' : 'webm'}`, data: await bytes(rec.video.blob) });
+  const blob = makeZip(files), nome = pasta + '.zip';
+  const file = new File([blob], nome, { type: 'application/zip' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nome }); return; } }
+  catch (e) { if (e.name === 'AbortError') return; }
+  baixar(blob, nome); toast('Pacote baixado no aparelho.');
+}
+
+/* ---------- sincronização com o Google (Drive + Planilha) ---------- */
+let syncing = false;
+const b64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+async function srv(body) {
+  const r = await fetch(cfg.syncUrl, { method: 'POST', body: JSON.stringify({ ...body, token: cfg.syncToken }) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'erro'); return j;
+}
+function dadosRegistro(rec) {
+  return { id: rec.id, criadaEm: rec.criadaEm, pedido: rec.pedido || 'NÃO IDENTIFICADO', pedidoMkt: rec.pedidoMkt || '', nf: rec.nf || '', rastreio: rec.rastreio || '', marketplace: rec.marketplace, motivo: rec.motivo || '', motivoObs: rec.motivoObs || '', operador: rec.operador,
+    nFotos: rec.fotos.length, situacao: { andamento: 'Em andamento', verificar: 'A verificar', verificada: 'Verificada' }[estado(rec)],
+    itens: rec.itens.map(i => ({ cod: i.cod, desc: i.desc || '', qtdEsp: i.qtdEsp, qtdRec: i.qtdRec ?? '', resultado: i.naoIdent ? 'A identificar' : (STLABEL[i.status] || 'Não conferido'), obs: i.obs || '' })),
+    verif: rec.verif ? { por: rec.verif.por, em: rec.verif.em, resultado: rec.verif.resultado === 'ok' ? 'Como esperado' : 'Problema', destino: rec.verif.destino, obs: rec.verif.obs } : null };
+}
+async function sincronizar(rec) {
+  if (!cfg.syncUrl || !cfg.syncToken || rec.status !== 'concluida') return false;
+  const mes = ymd(rec.criadaEm).slice(0, 7), cont = {};
+  const pasta = rec.pastaNome || (rec.pastaNome = slug(nome(rec)) + '_' + rec.id);
+  try {
+    for (const f of rec.fotos) {
+      cont[f.etapa] = (cont[f.etapa] || 0) + 1; if (f.up) continue;
+      const r = await srv({ acao: 'foto', mes, pasta, nome: `${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`, base64: await b64(f.blob) });
+      f.up = true; rec.pastaUrl = r.url; await put(rec);
+    }
+    await srv({ acao: 'salvar', mes, pasta, pastaUrl: rec.pastaUrl || '', registro: dadosRegistro(rec) });
+    rec.syncDirty = false; rec.syncAt = new Date().toISOString(); await put(rec); return true;
+  } catch (e) { return false; }
+}
+async function sincronizarTodos(manual) {
+  if (syncing) return;
+  if (!cfg.syncUrl || !cfg.syncToken) { if (manual) toast('Configure o servidor em ⚙ Configurações.'); return; }
+  syncing = true; let ok = 0, fail = 0;
+  try { for (const r of (await all()).filter(r => r.status === 'concluida' && r.syncDirty)) (await sincronizar(r)) ? ok++ : fail++; }
+  finally { syncing = false; }
+  if (manual || ok || fail) toast(fail ? `${fail} pendente(s). Tentaremos de novo com internet.` : ok ? `${ok} sincronizada(s) com o Drive.` : 'Tudo sincronizado.');
+  if (S.view === 'home') render();
+}
+window.addEventListener('online', () => sincronizarTodos());
+
+/* ---------- importação da base de pedidos ---------- */
+async function carregarSheetJS() {
+  if (window.XLSX) return;
+  await new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = res; sc.onerror = () => rej(new Error('Sem internet para carregar o leitor de planilhas.')); document.head.appendChild(sc);
+  });
+}
+function dataTxt(v) {
+  const p = n => String(n).padStart(2, '0');
+  if (v instanceof Date) return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())} ${p(v.getHours())}:${p(v.getMinutes())}:${p(v.getSeconds())}`;
+  if (typeof v === 'number' && v > 30000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400000)); return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`; }
+  return String(v ?? '').trim();
+}
+async function atualizarBase(file) {
+  toast('Lendo o relatório…'); await carregarSheetJS();
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  const hi = rows.findIndex(r => String(r[0]).trim() === 'Nota');
+  if (hi < 0) throw new Error('Não achei a coluna "Nota". É o relatório de notas fiscais?');
+  const H = rows[hi].map(x => String(x).trim()), H2 = (rows[hi + 1] || []).map(x => String(x).trim());
+  const c = { nota: H.indexOf('Nota'), data: H.indexOf('Data Emissão NF-e'), pm: H.indexOf('Pedido Magazord'), pmk: H.indexOf('Pedido Marketplace'), sku: H.indexOf('SKU'), prod: H.indexOf('Produto'), marca: H.indexOf('Marca'), canal: H.indexOf('Recebimento'), qtd: H2.indexOf('Qtd') >= 0 ? H2.indexOf('Qtd') : H.indexOf('Qtd') };
+  const falta = Object.entries(c).filter(e => e[1] < 0).map(e => e[0]);
+  if (falta.length) throw new Error('Faltam colunas no relatório: ' + falta.join(', '));
+  const t = v => String(v ?? '').trim(), linhas = [];
+  for (const r of rows.slice(hi + 2)) {
+    const nota = t(r[c.nota]), pm = t(r[c.pm]); if (!nota || !pm) continue;
+    linhas.push([nota, dataTxt(r[c.data]), pm, t(r[c.pmk]), t(r[c.sku]), t(r[c.prod]), t(r[c.marca]), t(r[c.canal]), Number(r[c.qtd]) || 1]);
+  }
+  if (!linhas.length) throw new Error('Nenhum pedido encontrado no arquivo.');
+  const datas = linhas.map(l => l[1].slice(0, 10)).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+  if (!datas.length) throw new Error('Não consegui ler as datas de emissão.');
+  const de = datas[0], ate = datas[datas.length - 1], TAM = 800, total = Math.ceil(linhas.length / TAM);
+  const pedidos = [...new Set(linhas.map(l => l[2]))];
+  for (let i = 0; i < total; i++) {
+    toast(`Enviando ${Math.min((i + 1) * TAM, linhas.length)} de ${linhas.length}…`);
+    await srv({ acao: 'base', parte: i + 1, total, de, ate, pedidos: i === 0 ? pedidos : undefined, linhas: linhas.slice(i * TAM, (i + 1) * TAM) });
+  }
+  toast(`Base atualizada: ${linhas.length} itens, de ${fmtD(de)} a ${fmtD(ate)}.`);
+}
+async function baseStatus() {
+  const el = $('#bstat'); if (!el) return;
+  if (!cfg.syncUrl || !cfg.syncToken) { el.textContent = 'Salve o endereço e a chave do servidor acima para importar a base.'; return; }
+  try {
+    const u = cfg.syncUrl + (cfg.syncUrl.includes('?') ? '&' : '?') + 'acao=ping&token=' + encodeURIComponent(cfg.syncToken);
+    const j = await (await fetch(u)).json(), m = j.base, e2 = $('#bstat'); if (!e2) return;
+    e2.textContent = m ? `Base com ${m.linhas} itens de nota, de ${fmtD(m.de)} a ${fmtD(m.ate)} (importada em ${fmtDT(m.em)}).` : 'Nenhuma base importada ainda.';
+  } catch (e) { const e2 = $('#bstat'); if (e2) e2.textContent = 'Não foi possível consultar o servidor.'; }
+}
+
+/* ---------- ações ---------- */
+const A = {
+  voltar() { if (S.view === 'new' || S.view === 'cfg' || S.view === 'work' || S.view === 'detail') { S.draft = S.view === 'new' ? null : S.draft; S.rec = null; S.vf = null; go('home'); } },
+  novo() { S.draft = { operador: cfg.operador || '', marketplace: MPS[0], pedido: '', pedidoMkt: '', nf: '', rastreio: '', semId: false, motivo: '', motivoObs: '', itens: [], demo: false }; go('new'); },
+  mp(d) { syncDraft(); S.draft.marketplace = d.v; render(); },
+  scan, buscar: buscarItens,
+  additem() {
+    syncDraft(); const c = $('#ic').value.trim(); if (!c) return toast('Informe o código do item.');
+    S.draft.itens.push({ cod: c, desc: $('#id').value.trim(), qtdEsp: Math.max(1, +$('#iq').value || 1) });
+    if (S.draft.demo) { S.draft.itens = S.draft.itens.filter(i => !i.cod.startsWith('EXEMPLO-')); S.draft.demo = false; }
+    render();
+  },
+  rmitem(d) { syncDraft(); S.draft.itens.splice(+d.i, 1); render(); },
+  async iniciar() {
+    syncDraft(); const d = S.draft;
+    if (!d.operador.trim()) return toast('Informe quem está abrindo.');
+    if (!d.pedido.trim() && !(d.nf || '').trim() && !(d.rastreio || '').trim() && !d.semId) return toast('Informe um identificador ou marque "Não consigo identificar o pedido".');
+    if (!d.motivo) return toast('Selecione o motivo da devolução.');
+    if (!d.itens.length) { if (!d.semId) return toast('Adicione ao menos um item ou marque "Não consigo identificar".'); d.itens = [{ cod: 'A IDENTIFICAR', desc: 'Produto recebido (identificar na verificação)', qtdEsp: 1, naoIdent: true }]; }
+    cfg.operador = d.operador.trim(); saveCfg();
+    S.rec = { id: uid(), criadaEm: new Date().toISOString(), operador: d.operador.trim(), marketplace: d.marketplace, pedido: d.pedido.trim(), nf: (d.nf || '').trim(), rastreio: (d.rastreio || '').trim(), pedidoMkt: d.pedidoMkt || '', motivo: d.motivo, motivoObs: (d.motivoObs || '').trim(), verif: null, demo: !!d.demo,
+      itens: d.itens.map(i => ({ ...i, status: '', qtdRec: null, obs: '' })), fotos: [], video: null, status: 'aberta', divergencia: false };
+    await put(S.rec); S.draft = null; go('work');
+  },
+  async abrir(d) { const r = (await all()).find(x => x.id === d.id); if (!r) return; S.rec = r; S.vf = { por: cfg.operador || '', resultado: '', destino: '', obs: '' }; go(r.status === 'concluida' ? 'detail' : 'work'); },
+  async foto(d) {
+    const f = await pick('image/*', true); if (!f) return;
+    try { toast('Salvando foto…'); const blob = await carimbar(f, S.rec); S.rec.fotos.push({ id: uid(), etapa: d.k, ts: new Date().toISOString(), blob }); await put(S.rec); render(); }
+    catch (e) { toast('Não foi possível processar a foto.'); }
+  },
+  async video() { const f = await pick('video/*', true); if (!f) return; S.rec.video = { id: uid(), ts: new Date().toISOString(), blob: f }; await put(S.rec); render(); },
+  async rmfoto(d) { if (!S.rec) return; S.rec.fotos = S.rec.fotos.filter(f => f.id !== d.id); await put(S.rec); render(); },
+  async rmvideo() { S.rec.video = null; await put(S.rec); render(); },
+  async status(d) { syncVf(); const it = S.rec.itens[+d.i]; it.status = d.v; if (d.v === 'ok') it.qtdRec = it.qtdEsp; else if (d.v === 'faltando') it.qtdRec = 0; await put(S.rec); render(); },
+  async concluir() {
+    if (pendencias(S.rec).length) return;
+    S.rec.status = 'concluida'; S.rec.concluidaEm = new Date().toISOString(); S.rec.divergencia = S.rec.itens.some(i => !i.naoIdent && i.status !== 'ok');
+    S.rec.syncDirty = true; await put(S.rec); toast(S.rec.divergencia ? 'Divergência registrada. Enviada para verificação.' : 'Enviada para verificação.'); S.rec = null; S.tab = 'verificar'; go('home'); sincronizarTodos();
+  },
+  ver(d) {
+    const f = S.rec.fotos.find(x => x.id === d.id); if (!f) return;
+    const m = $('#modal'); m.innerHTML = `<img src="${urlOf(f)}"><button class="btn sec sm" data-act="fechar">Fechar</button>`; m.classList.add('on');
+  },
+  vervideo() { const m = $('#modal'); m.innerHTML = `<video src="${urlOf(S.rec.video)}" controls autoplay playsinline></video><button class="btn sec sm" data-act="fechar">Fechar</button>`; m.classList.add('on'); },
+  fechar() { if (scan.stop && $('#sv')) scan.stop(); const m = $('#modal'); m.classList.remove('on'); m.innerHTML = ''; },
+  async copiar() {
+    const t = protocolo(S.rec);
+    try { await navigator.clipboard.writeText(t); toast('Texto copiado.'); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('#prot')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selecionado. Use copiar do sistema.'); }
+  },
+  exportar,
+  tab(d) { S.tab = d.v; render(); },
+  async linkcfg() {
+    if (!cfg.syncUrl || !cfg.syncToken) return toast('Salve o endereço e a chave antes.');
+    if (!/^https?:$/.test(location.protocol)) return toast('Gere o link depois de publicar o app (endereço https).');
+    const j = btoa(unescape(encodeURIComponent(JSON.stringify({ u: cfg.syncUrl, t: cfg.syncToken })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const link = location.origin + location.pathname + '#config=' + j;
+    try { await navigator.clipboard.writeText(link); toast('Link copiado. Envie para a equipe.'); }
+    catch (e) { $('#app').insertAdjacentHTML('afterbegin', `<div class="card"><h2>Link de configuração</h2><pre>${esc(link)}</pre></div>`); toast('Copie o link mostrado na tela.'); }
+  },
+  semid() { syncDraft(); S.draft.semId = !S.draft.semId; render(); },
+  async idsalvar() { syncVf(); syncIdent(); S.rec.syncDirty = true; await put(S.rec); toast('Dados salvos.'); render(); sincronizarTodos(); },
+  async idbuscar() {
+    syncVf(); syncIdent(); const rec = S.rec, cod = rec.pedido || rec.pedidoMkt || rec.nf || rec.rastreio;
+    if (!cod) return toast('Preencha o pedido, a NF ou o rastreio.');
+    try {
+      const r = await lookupPedido(cod);
+      if (r === undefined) return toast('Configure o servidor em ⚙ para buscar os pedidos.');
+      if (r.naoEncontrado) return toast(msgNaoAchou(r));
+      rec.itens = r.itens.map(i => ({ ...i, status: '', qtdRec: null, obs: '' }));
+      rec.pedido = r.pedido || rec.pedido; rec.pedidoMkt = r.pedidoMkt || rec.pedidoMkt; rec.nf = r.nf || rec.nf;
+      if (r.marketplace) rec.marketplace = r.marketplace;
+      rec.syncDirty = true; await put(rec); toast('Pedido encontrado. Confira cada item abaixo.'); render(); sincronizarTodos();
+    } catch (e) { toast(String(e.message || e).slice(0, 90)); }
+  },
+  async idadd() {
+    syncVf(); syncIdent(); const c = $('#iic').value.trim(); if (!c) return toast('Informe o código do produto.');
+    const rec = S.rec; rec.itens = rec.itens.filter(i => !i.naoIdent);
+    rec.itens.push({ cod: c, desc: $('#iid').value.trim(), qtdEsp: Math.max(1, +$('#iiq').value || 1), status: '', qtdRec: null, obs: '' });
+    rec.syncDirty = true; await put(rec); render(); sincronizarTodos();
+  },
+  sync() { sincronizarTodos(true); },
+  async testar() {
+    const u = ($('#csu').value || '').trim(), t = ($('#cst').value || '').trim();
+    if (!u || !t) return toast('Preencha o endereço e a chave.');
+    try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'acao=ping&token=' + encodeURIComponent(t)); const j = await r.json(); if (j.ok) { cfg.syncUrl = u; cfg.syncToken = t; saveCfg(); sincronizarTodos(); } toast(j.ok ? 'Conexão OK ✓ e salva neste aparelho.' : 'Chave não confere.'); }
+    catch (e) { toast('Não foi possível conectar. Confira o endereço.'); }
+  },
+  vres(d) { syncVf(); S.vf.resultado = d.v; render(); },
+  async confirmarverif() {
+    syncVf(); syncIdent(); const v = S.vf;
+    if (S.rec.itens.some(i => i.naoIdent)) return toast('Identifique o pedido ou adicione os produtos antes de confirmar.');
+    if (S.rec.itens.some(i => !i.status)) return toast('Confira todos os itens identificados.');
+    if (!v.por.trim()) return toast('Informe quem está verificando.');
+    if (!v.resultado) return toast('Marque se voltou como esperado.');
+    if (!v.destino) return toast('Escolha o destino da peça.');
+    if (v.resultado === 'problema' && !v.obs.trim()) return toast('Descreva o problema na observação.');
+    S.rec.divergencia = S.rec.itens.some(i => i.status !== 'ok'); S.rec.verif = { por: v.por.trim(), em: new Date().toISOString(), resultado: v.resultado, destino: v.destino, obs: v.obs.trim() };
+    cfg.operador = cfg.operador || v.por.trim(); saveCfg();
+    S.rec.syncDirty = true; await put(S.rec); toast('Verificação registrada.'); S.rec = null; S.vf = null; go('home'); sincronizarTodos();
+  },
+  async csv() { baixar(new Blob([csvRows(await all())], { type: 'text/csv;charset=utf-8' }), `devolucoes_${ymd(new Date())}.csv`); },
+  async cfg() { await go('cfg'); baseStatus(); },
+  async atualizarbase() {
+    if (!cfg.syncUrl || !cfg.syncToken) return toast('Salve o endereço e a chave do servidor antes.');
+    const f = await pick('.xls,.xlsx,.csv', false); if (!f) return;
+    try { await atualizarBase(f); } catch (e) { toast(String(e.message || e).slice(0, 110)); }
+    baseStatus();
+  },
+  salvarcfg() { cfg.operador = $('#cop').value.trim(); cfg.syncUrl = $('#csu').value.trim(); cfg.syncToken = $('#cst').value.trim(); saveCfg(); sincronizarTodos(); toast('Salvo.'); go('home'); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && A[b.dataset.act]) A[b.dataset.act](b.dataset, b); });
+document.addEventListener('input', async e => {
+  const t = e.target; if (!t.dataset || !t.dataset.f || !S.rec) return;
+  const it = S.rec.itens[+t.dataset.i]; it[t.dataset.f] = t.dataset.f === 'qtdRec' ? (t.value === '' ? null : +t.value) : t.value;
+  await put(S.rec);
+  if (t.dataset.f === 'obs') { const p = pendencias(S.rec); setBar(`${p.length ? `<p class="pend">Falta: ${esc(p.slice(0, 3).join(' · '))}${p.length > 3 ? ` +${p.length - 3}` : ''}</p>` : ''}<button class="btn" data-act="concluir" ${p.length ? 'disabled' : ''}>Concluir conferência</button>`); }
+});
+
+/* ---------- início ---------- */
+let cfgAplicada = false;
+try {
+  const m = location.hash.match(/^#config=([A-Za-z0-9_-]+)$/);
+  if (m) {
+    const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    if (j.u && j.t) { cfg.syncUrl = String(j.u); cfg.syncToken = String(j.t); saveCfg(); cfgAplicada = true; }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+} catch (e) {}
+(async () => {
+  idb = await openDB();
+  try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  render(); sincronizarTodos();
+  if (cfgAplicada) toast('Configuração aplicada neste aparelho.');
+})();
+</script>
+</body>
+</html>
