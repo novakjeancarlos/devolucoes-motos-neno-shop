@@ -52,6 +52,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,Menlo
 #modal.on{display:flex}#modal img,#modal video{max-width:100%;max-height:78vh;border-radius:8px}
 .note{font-size:13px;color:var(--mut)}
 .demo{font-size:12px;color:var(--warn);font-weight:600}
+@media (min-width:900px){main{max-width:900px}.th{width:130px;height:130px}.stats{gap:12px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -104,7 +105,8 @@ async function all() {
   return new Promise(r => { try { const q = idb.transaction('dev').objectStore('dev').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([...mem.values()]); } catch (e) { r([...mem.values()]); } });
 }
 const urls = new Map();
-const urlOf = o => { if (!urls.has(o.id)) urls.set(o.id, URL.createObjectURL(o.blob)); return urls.get(o.id); };
+const PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#ddd"/><text x="40" y="44" font-size="11" text-anchor="middle" fill="#777">carregando</text></svg>');
+const urlOf = o => { if (!o.blob) return PH; if (!urls.has(o.id)) urls.set(o.id, URL.createObjectURL(o.blob)); return urls.get(o.id); };
 
 /* ---------- estado ---------- */
 const MPS = ['Mercado Livre', 'Shopee', 'Site próprio'];
@@ -113,6 +115,7 @@ const STLABEL = Object.fromEntries(STATUS.map(s => [s[0], s[1]]));
 const S = { view: 'home', rec: null, draft: null, tab: 'verificar', vf: null };
 const MOTIVOS = ['Arrependimento / não quis mais', 'Produto errado enviado', 'Incompatível com a moto', 'Defeito / não funciona', 'Avariado no transporte', 'Faltou item / incompleto', 'Outro'];
 const DESTINOS = ['Reestoque (voltou ok)', 'Separar para avaria / descarte', 'Aguardando protocolo no marketplace', 'Devolver ao fornecedor / garantia'];
+const tocar = r => { r.syncDirty = true; r.atualizadoEm = new Date().toISOString(); };
 const estado = r => r.status !== 'concluida' ? 'andamento' : r.verif ? 'verificada' : 'verificar';
 const nome = r => r.pedido || r.pedidoMkt || (r.nf ? 'NF ' + r.nf : '') || r.rastreio || ('SEM-ID-' + r.id.slice(-4).toUpperCase());
 const resumoItens = r => r.itens.map(i => `${i.cod} ×${i.qtdRec ?? i.qtdEsp}`).join(', ');
@@ -259,7 +262,7 @@ V.home = async () => {
   setBar(`<button class="btn" data-act="novo">+ Nova devolução</button>`);
   const badge = r => { const e = estado(r); return e === 'andamento' ? '<span class="badge warn">Em andamento</span>' : e === 'verificar' ? `<span class="badge ${r.divergencia || r.itens.some(i => i.naoIdent) ? 'bad' : 'warn'}">${r.itens.some(i => i.naoIdent) ? 'Identificar pedido' : r.divergencia ? 'Verificar · divergência' : 'Verificar'}</span>` : `<span class="badge ${r.verif.resultado === 'ok' ? 'ok' : 'bad'}">${r.verif.resultado === 'ok' ? 'Verificada · ok' : 'Verificada · problema'}</span>`; };
   return `<div class="stats"><div class="stat"><b>${hoje.length}</b><span>hoje</span></div><div class="stat"><b style="color:var(--warn)">${c.verificar}</b><span>a verificar</span></div><div class="stat"><b style="color:var(--bad)">${dv}</b><span>com problema (hoje)</span></div></div>
-  <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><div class="note" style="flex:1">${!cfg.syncUrl ? 'Sincronização com o Drive não configurada (dados só neste aparelho).' : pend ? `⟳ ${pend} registro(s) aguardando envio ao Drive` : '✓ Tudo sincronizado com o Drive'}</div>${cfg.syncUrl && pend ? '<button class="btn sm" data-act="sync">Enviar agora</button>' : ''}</div>
+  <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><div class="note" style="flex:1">${!cfg.syncUrl ? 'Sincronização com o Drive não configurada (dados só neste aparelho).' : pend ? `⟳ ${pend} registro(s) aguardando envio ao Drive` : '✓ Tudo sincronizado com o Drive'}</div>${cfg.syncUrl && pend ? '<button class="btn sm" data-act="sync">Enviar agora</button>' : ''}${cfg.syncUrl ? '<button class="btn sec sm" data-act="puxar">Atualizar</button>' : ''}</div>
   <div class="chips" style="margin-bottom:12px">${tabs.map(t => `<button class="chip ${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
   <div class="card">${lista.length ? lista.slice(0, 80).map(r => `
     <div class="li" data-act="abrir" data-id="${r.id}"><div class="t"><b>${esc(nome(r))}${r.pedido && r.nf ? ' · NF ' + esc(r.nf) : ''}</b><span>${esc(resumoItens(r))}</span><span>${esc(r.motivo || 'sem motivo')} · ${esc(r.marketplace)} · ${fmtDT(r.criadaEm)}</span></div>${badge(r)}</div>`).join('') : '<p class="note">Nada nesta lista.</p>'}</div>
@@ -333,7 +336,7 @@ V.detail = () => {
     <p style="margin:8px 0 0"><b>${esc(nome(rec))}${rec.pedido && rec.nf ? ' · NF ' + esc(rec.nf) : ''}${rec.rastreio ? ' · Rastreio ' + esc(rec.rastreio) : ''}</b>${rec.pedidoMkt && rec.pedidoMkt !== nome(rec) ? '<br><span class="note">Pedido no marketplace: ' + esc(rec.pedidoMkt) + '</span>' : ''}<br>${esc(rec.marketplace)} · ${fmtDT(rec.criadaEm)} · aberta por ${esc(rec.operador)}</p>
     ${rec.pastaUrl ? `<p style="margin:8px 0 0"><a href="${esc(rec.pastaUrl)}" target="_blank" rel="noopener">Abrir pasta no Drive</a></p>` : ''}<p style="margin:8px 0 0"><span class="note">Motivo da devolução</span><br><b>${esc(rec.motivo || '-')}</b>${rec.motivoObs ? '<br>' + esc(rec.motivoObs) : ''}</p></div>
   <div class="card"><h2>Itens recebidos</h2>${rec.itens.map(i => `<div class="li"><div class="t"><b>${esc(i.cod)}</b><span>${esc(i.desc)} · esperado ${i.qtdEsp} · recebido ${i.qtdRec ?? '-'}${i.obs ? ' · ' + esc(i.obs) : ''}</span></div><span class="badge ${i.naoIdent ? 'warn' : i.status === 'ok' ? 'ok' : 'bad'}">${esc(i.naoIdent ? 'A identificar' : STLABEL[i.status] || '-')}</span></div>`).join('')}</div>
-  <div class="card"><h2>Evidências da abertura</h2>${ks.map(k => `<b style="font-size:14px">${esc(labelEtapa(rec, k))}</b><div class="thumbs" style="margin-bottom:12px">${fotosDe(rec, k).map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"></div>`).join('')}</div>`).join('')}
+  <div class="card"><h2>Evidências da abertura</h2>${!rec.video && rec.temVideo ? '<p class="note">O vídeo da abertura está no celular de origem.</p>' : ''}${ks.map(k => `<b style="font-size:14px">${esc(labelEtapa(rec, k))}</b><div class="thumbs" style="margin-bottom:12px">${fotosDe(rec, k).map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"></div>`).join('')}</div>`).join('')}
     ${rec.video ? `<b style="font-size:14px">Vídeo da abertura</b><div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video></div></div>` : ''}</div>
   ${identCard}${confCard}
   ${v ? `<div class="card"><h2>Verificação</h2><span class="badge ${v.resultado === 'ok' ? 'ok' : 'bad'}">${v.resultado === 'ok' ? 'Voltou como esperado' : 'Problema'}</span>
@@ -360,7 +363,7 @@ V.cfg = () => {
     <p class="note" style="margin-top:8px">Use o relatório "Notas fiscais margem" (analítico), em .xls ou .xlsx. Do relatório saem só pedido, NF, SKU, produto, marca, canal e quantidade: custos e margens não são enviados. Importar de novo atualiza só os pedidos que estão no arquivo e mantém todos os outros.</p></div>`;
 };
 
-async function render() { const h = await V[S.view](); $('#app').innerHTML = h; window.scrollTo(0, 0); }
+async function render(keep) { const y = window.scrollY; const h = await V[S.view](); $('#app').innerHTML = h; window.scrollTo(0, keep ? y : 0); }
 function go(v) { S.view = v; return render(); }
 
 /* ---------- ZIP (sem compressão) ---------- */
@@ -398,13 +401,13 @@ function csvRows(recs) {
 function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 4000); }
 
 async function exportar() {
-  const rec = S.rec; toast('Montando pacote…');
+  const rec = S.rec; toast('Montando pacote…'); await garantirFotos(rec);
   const pasta = `${slug(nome(rec))}_${slug(rec.marketplace)}_${ymd(rec.criadaEm)}`;
   const enc = new TextEncoder(), files = [];
   files.push({ name: pasta + '/resumo.txt', data: enc.encode(protocolo(rec)) });
   files.push({ name: pasta + '/itens.csv', data: enc.encode(csvRows([rec])) });
   const cont = {};
-  for (const f of rec.fotos) { cont[f.etapa] = (cont[f.etapa] || 0) + 1; files.push({ name: `${pasta}/fotos/${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`, data: await bytes(f.blob) }); }
+  for (const f of rec.fotos) { if (!f.blob) continue; cont[f.etapa] = (cont[f.etapa] || 0) + 1; files.push({ name: `${pasta}/fotos/${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`, data: await bytes(f.blob) }); }
   if (rec.video) files.push({ name: `${pasta}/video_abertura.${(rec.video.blob.type || '').includes('mp4') ? 'mp4' : 'webm'}`, data: await bytes(rec.video.blob) });
   const blob = makeZip(files), nome = pasta + '.zip';
   const file = new File([blob], nome, { type: 'application/zip' });
@@ -426,17 +429,23 @@ function dadosRegistro(rec) {
     itens: rec.itens.map(i => ({ cod: i.cod, desc: i.desc || '', qtdEsp: i.qtdEsp, qtdRec: i.qtdRec ?? '', resultado: i.naoIdent ? 'A identificar' : (STLABEL[i.status] || 'Não conferido'), obs: i.obs || '' })),
     verif: rec.verif ? { por: rec.verif.por, em: rec.verif.em, resultado: rec.verif.resultado === 'ok' ? 'Como esperado' : 'Problema', destino: rec.verif.destino, obs: rec.verif.obs } : null };
 }
+function jsonRegistro(rec) {
+  const { syncDirty, syncAt, video, ...r } = rec;
+  return { ...r, atualizadoEm: rec.atualizadoEm || rec.criadaEm, temVideo: !!video || !!rec.temVideo, fotos: rec.fotos.map(f => ({ id: f.id, etapa: f.etapa, ts: f.ts, nome: f.nome })) };
+}
 async function sincronizar(rec) {
   if (!cfg.syncUrl || !cfg.syncToken || rec.status !== 'concluida') return false;
-  const mes = ymd(rec.criadaEm).slice(0, 7), cont = {};
+  const mes = rec.mes || (rec.mes = ymd(rec.criadaEm).slice(0, 7)), cont = {};
   const pasta = rec.pastaNome || (rec.pastaNome = slug(nome(rec)) + '_' + rec.id);
   try {
     for (const f of rec.fotos) {
-      cont[f.etapa] = (cont[f.etapa] || 0) + 1; if (f.up) continue;
-      const r = await srv({ acao: 'foto', mes, pasta, nome: `${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`, base64: await b64(f.blob) });
+      cont[f.etapa] = (cont[f.etapa] || 0) + 1;
+      const arq = f.nome || `${slug(labelEtapa(rec, f.etapa))}_${cont[f.etapa]}.jpg`; f.nome = arq;
+      if (f.up) continue;
+      const r = await srv({ acao: 'foto', mes, pasta, nome: arq, base64: await b64(f.blob) });
       f.up = true; rec.pastaUrl = r.url; await put(rec);
     }
-    await srv({ acao: 'salvar', mes, pasta, pastaUrl: rec.pastaUrl || '', registro: dadosRegistro(rec) });
+    await srv({ acao: 'salvar', mes, pasta, pastaUrl: rec.pastaUrl || '', registro: dadosRegistro(rec), json: JSON.stringify(jsonRegistro(rec)) });
     rec.syncDirty = false; rec.syncAt = new Date().toISOString(); await put(rec); return true;
   } catch (e) { return false; }
 }
@@ -450,6 +459,40 @@ async function sincronizarTodos(manual) {
   if (S.view === 'home') render();
 }
 window.addEventListener('online', () => sincronizarTodos());
+
+/* ---------- trazer registros de outros aparelhos ---------- */
+let pulling = false;
+const b64ToBlob = (b, t) => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: t || 'image/jpeg' }); };
+async function puxarRegistros(manual) {
+  if (pulling || !cfg.syncUrl || !cfg.syncToken) return;
+  pulling = true; let novos = 0, erro = '';
+  try {
+    const j = await srv({ acao: 'registros' });
+    const locais = new Map((await all()).map(r => [r.id, r]));
+    for (const str of j.registros || []) {
+      let r; try { r = JSON.parse(str); } catch (e) { continue; }
+      const l = locais.get(r.id);
+      if (l && l.syncDirty) continue;
+      if (l && (l.atualizadoEm || '') >= (r.atualizadoEm || '')) continue;
+      const fotos = (r.fotos || []).map(f => { const ex = l && l.fotos.find(x => x.id === f.id && x.blob); return { id: f.id, etapa: f.etapa, ts: f.ts, nome: f.nome, up: true, blob: ex ? ex.blob : null }; });
+      await put({ ...r, fotos, video: (l && l.video) || null, syncDirty: false, syncAt: new Date().toISOString() }); novos++;
+    }
+  } catch (e) { erro = String(e.message || e); }
+  finally { pulling = false; }
+  if (novos && S.view === 'home') render(true);
+  if (manual) toast(erro ? 'Não consegui atualizar: ' + erro.slice(0, 70) : novos ? `${novos} registro(s) atualizado(s).` : 'A lista já está atualizada.');
+}
+async function garantirFotos(rec) {
+  const fila = rec.fotos.filter(f => !f.blob && f.nome);
+  if (!fila.length || !rec.pastaNome) return;
+  const w = async () => { while (fila.length) { const f = fila.shift(); try { const j = await srv({ acao: 'fotob64', mes: rec.mes, pasta: rec.pastaNome, nome: f.nome }); f.blob = b64ToBlob(j.base64, j.mime); } catch (e) {} } };
+  await Promise.all([w(), w(), w(), w()]); await put(rec);
+}
+async function baixarFotosEExibir(rec) {
+  const falt = rec.fotos.filter(f => !f.blob && f.nome); if (!falt.length) return;
+  toast(`Baixando ${falt.length} foto(s)…`); await garantirFotos(rec);
+  if (S.rec && S.rec.id === rec.id && S.view === 'detail') { syncVf(); syncIdent(); render(true); }
+}
 
 /* ---------- importação da base de pedidos ---------- */
 async function carregarSheetJS() {
@@ -525,7 +568,8 @@ const A = {
       itens: d.itens.map(i => ({ ...i, status: '', qtdRec: null, obs: '' })), fotos: [], video: null, status: 'aberta', divergencia: false };
     await put(S.rec); S.draft = null; go('work');
   },
-  async abrir(d) { const r = (await all()).find(x => x.id === d.id); if (!r) return; S.rec = r; S.vf = { por: cfg.operador || '', resultado: '', destino: '', obs: '' }; go(r.status === 'concluida' ? 'detail' : 'work'); },
+  async abrir(d) { const r = (await all()).find(x => x.id === d.id); if (!r) return; S.rec = r; S.vf = { por: cfg.operador || '', resultado: '', destino: '', obs: '' }; await go(r.status === 'concluida' ? 'detail' : 'work'); if (r.status === 'concluida') baixarFotosEExibir(r); },
+  async puxar() { await sincronizarTodos(); await puxarRegistros(true); },
   async foto(d) {
     const f = await pick('image/*', true); if (!f) return;
     try { toast('Salvando foto…'); const blob = await carimbar(f, S.rec); S.rec.fotos.push({ id: uid(), etapa: d.k, ts: new Date().toISOString(), blob }); await put(S.rec); render(); }
@@ -538,10 +582,10 @@ const A = {
   async concluir() {
     if (pendencias(S.rec).length) return;
     S.rec.status = 'concluida'; S.rec.concluidaEm = new Date().toISOString(); S.rec.divergencia = S.rec.itens.some(i => !i.naoIdent && i.status !== 'ok');
-    S.rec.syncDirty = true; await put(S.rec); toast(S.rec.divergencia ? 'Divergência registrada. Enviada para verificação.' : 'Enviada para verificação.'); S.rec = null; S.tab = 'verificar'; go('home'); sincronizarTodos();
+    tocar(S.rec); await put(S.rec); toast(S.rec.divergencia ? 'Divergência registrada. Enviada para verificação.' : 'Enviada para verificação.'); S.rec = null; S.tab = 'verificar'; go('home'); sincronizarTodos();
   },
   ver(d) {
-    const f = S.rec.fotos.find(x => x.id === d.id); if (!f) return;
+    const f = S.rec.fotos.find(x => x.id === d.id); if (!f) return; if (!f.blob) return toast('A foto ainda está carregando.');
     const m = $('#modal'); m.innerHTML = `<img src="${urlOf(f)}"><button class="btn sec sm" data-act="fechar">Fechar</button>`; m.classList.add('on');
   },
   vervideo() { const m = $('#modal'); m.innerHTML = `<video src="${urlOf(S.rec.video)}" controls autoplay playsinline></video><button class="btn sec sm" data-act="fechar">Fechar</button>`; m.classList.add('on'); },
@@ -562,7 +606,7 @@ const A = {
     catch (e) { $('#app').insertAdjacentHTML('afterbegin', `<div class="card"><h2>Link de configuração</h2><pre>${esc(link)}</pre></div>`); toast('Copie o link mostrado na tela.'); }
   },
   semid() { syncDraft(); S.draft.semId = !S.draft.semId; render(); },
-  async idsalvar() { syncVf(); syncIdent(); S.rec.syncDirty = true; await put(S.rec); toast('Dados salvos.'); render(); sincronizarTodos(); },
+  async idsalvar() { syncVf(); syncIdent(); tocar(S.rec); await put(S.rec); toast('Dados salvos.'); render(); sincronizarTodos(); },
   async idbuscar() {
     syncVf(); syncIdent(); const rec = S.rec, cod = rec.pedido || rec.pedidoMkt || rec.nf || rec.rastreio;
     if (!cod) return toast('Preencha o pedido, a NF ou o rastreio.');
@@ -573,14 +617,14 @@ const A = {
       rec.itens = r.itens.map(i => ({ ...i, status: '', qtdRec: null, obs: '' }));
       rec.pedido = r.pedido || rec.pedido; rec.pedidoMkt = r.pedidoMkt || rec.pedidoMkt; rec.nf = r.nf || rec.nf;
       if (r.marketplace) rec.marketplace = r.marketplace;
-      rec.syncDirty = true; await put(rec); toast('Pedido encontrado. Confira cada item abaixo.'); render(); sincronizarTodos();
+      tocar(rec); await put(rec); toast('Pedido encontrado. Confira cada item abaixo.'); render(); sincronizarTodos();
     } catch (e) { toast(String(e.message || e).slice(0, 90)); }
   },
   async idadd() {
     syncVf(); syncIdent(); const c = $('#iic').value.trim(); if (!c) return toast('Informe o código do produto.');
     const rec = S.rec; rec.itens = rec.itens.filter(i => !i.naoIdent);
     rec.itens.push({ cod: c, desc: $('#iid').value.trim(), qtdEsp: Math.max(1, +$('#iiq').value || 1), status: '', qtdRec: null, obs: '' });
-    rec.syncDirty = true; await put(rec); render(); sincronizarTodos();
+    tocar(rec); await put(rec); render(); sincronizarTodos();
   },
   sync() { sincronizarTodos(true); },
   async testar() {
@@ -600,7 +644,7 @@ const A = {
     if (v.resultado === 'problema' && !v.obs.trim()) return toast('Descreva o problema na observação.');
     S.rec.divergencia = S.rec.itens.some(i => i.status !== 'ok'); S.rec.verif = { por: v.por.trim(), em: new Date().toISOString(), resultado: v.resultado, destino: v.destino, obs: v.obs.trim() };
     cfg.operador = cfg.operador || v.por.trim(); saveCfg();
-    S.rec.syncDirty = true; await put(S.rec); toast('Verificação registrada.'); S.rec = null; S.vf = null; go('home'); sincronizarTodos();
+    tocar(S.rec); await put(S.rec); toast('Verificação registrada.'); S.rec = null; S.vf = null; go('home'); sincronizarTodos();
   },
   async csv() { baixar(new Blob([csvRows(await all())], { type: 'text/csv;charset=utf-8' }), `devolucoes_${ymd(new Date())}.csv`); },
   async cfg() { await go('cfg'); baseStatus(); },
@@ -633,8 +677,11 @@ try {
 (async () => {
   idb = await openDB();
   try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
-  render(); sincronizarTodos();
+  if (!cfg.v6) { try { for (const r of await all()) if (r.status === 'concluida') { tocar(r); await put(r); } cfg.v6 = 1; saveCfg(); } catch (e) {} }
+  render(); sincronizarTodos().then(() => puxarRegistros());
   if (cfgAplicada) toast('Configuração aplicada neste aparelho.');
+  setInterval(() => { if (document.visibilityState === 'visible' && S.view === 'home') puxarRegistros(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.view === 'home') puxarRegistros(); });
 })();
 </script>
 </body>
