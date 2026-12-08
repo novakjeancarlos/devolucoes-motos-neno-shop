@@ -24,6 +24,9 @@ textarea{min-height:64px;resize:vertical}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.row>.fix{flex:0 0 auto}
 .btn{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:var(--pri);color:#fff;font:600 16px system-ui;padding:12px;text-align:center}
 .btn.sec{background:#e5e7eb;color:var(--ink)}.btn.ghost{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}
+.btn.danger{background:#b91c1c;color:#fff}
+.dlg{background:#fff;color:var(--ink);border-radius:16px;padding:18px;width:min(92vw,440px);display:flex;flex-direction:column;gap:10px}
+.dlg h2{margin:0}.dlg p{margin:0}
 .btn.sm{min-height:42px;font-size:14px;width:auto;padding:8px 14px}
 .btn[disabled]{opacity:.4}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -104,6 +107,9 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 /* ---------- configuração (localStorage) ---------- */
 let cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('neno-cfg') || '{}'); } catch (e) {}
+const online = () => !!(cfg.syncUrl && cfg.sessao);
+const needLogin = () => !!(cfg.syncUrl && !cfg.sessao);
+const isAdmin = () => !cfg.syncUrl || (cfg.user && cfg.user.perfil === 'admin');
 const saveCfg = () => { try { localStorage.setItem('neno-cfg', JSON.stringify(cfg)); } catch (e) {} };
 
 /* ---------- armazenamento (IndexedDB, com fallback em memória) ---------- */
@@ -121,6 +127,10 @@ async function put(rec) {
   mem.set(rec.id, rec);
   if (!idb) return;
   await new Promise(r => { try { const tx = idb.transaction('dev', 'readwrite'); tx.objectStore('dev').put(rec); tx.oncomplete = tx.onerror = tx.onabort = () => r(); } catch (e) { r(); } });
+}
+async function del(id) {
+  mem.delete(id); if (!idb) return;
+  await new Promise(r => { try { const tx = idb.transaction('dev', 'readwrite'); tx.objectStore('dev').delete(id); tx.oncomplete = tx.onerror = tx.onabort = () => r(); } catch (e) { r(); } });
 }
 async function all() {
   if (!idb) return [...mem.values()];
@@ -299,7 +309,7 @@ const normMp = m => { m = String(m || '').toLowerCase(); return m.includes('merc
 const fmtD = x => String(x || '').slice(0, 10).split('-').reverse().join('/');
 /* retorna {itens, pedido, pedidoMkt, nf, marketplace}, {naoEncontrado, baseAte} ou undefined (sem servidor); lança erro com mensagem */
 async function lookupPedido(codigo) {
-  if (cfg.syncUrl && cfg.syncToken) {
+  if (online()) {
     const j = await srv({ acao: 'pedido', codigo });
     if (!j.encontrado) return { naoEncontrado: true, baseAte: j.baseAte || '' };
     return { itens: mapItens(j.itens), pedido: j.pedido || '', pedidoMkt: j.pedidoMkt || '', nf: j.nf || '', marketplace: normMp(j.marketplace) };
@@ -382,7 +392,7 @@ V.new = () => {
   const d = S.draft;
   setBar(`<button class="btn" data-act="iniciar">Iniciar conferência</button>`);
   return `<div class="card">
-    <label>Quem está abrindo</label><input id="op" value="${esc(d.operador)}" placeholder="Seu nome" autocomplete="off">
+    <label>Quem está abrindo</label><input id="op" value="${esc(d.operador)}" placeholder="Seu nome" autocomplete="off" ${cfg.user ? 'readonly' : ''}>
     <label>Marketplace</label><div class="chips">${MPS.map(m => `<button class="chip ${d.marketplace === m ? 'on' : ''}" data-act="mp" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
     <label>Pedido (Magazord ou marketplace)</label>
     <div class="row"><input id="ped" value="${esc(d.pedido)}" placeholder="Digite ou escaneie" inputmode="text" autocomplete="off"><button class="btn sec fix" style="width:auto" data-act="scan">📷 Ler</button></div>
@@ -413,7 +423,8 @@ V.work = () => {
     ${rec.itens.map((it, i) => it.naoIdent ? `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>Produto sem identificação</b><div class="note">Será identificado na verificação. Descreva o que vê, se quiser.</div><textarea data-f="obs" data-i="${i}" placeholder="Ex.: caixa Yamaha, sem etiqueta">${esc(it.obs || '')}</textarea></div>` : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado: ${it.qtdEsp}</div>
       <div class="seg">${STATUS.map(s => `<button class="${it.status === s[0] ? 'on ' + s[2] : ''}" data-act="status" data-i="${i}" data-v="${s[0]}">${s[1]}</button>`).join('')}</div>
       ${it.status ? `<label>Quantidade recebida</label><input type="number" min="0" inputmode="numeric" value="${it.qtdRec ?? ''}" data-f="qtdRec" data-i="${i}">
-      <label>Observação ${it.status !== 'ok' ? '(obrigatória)' : '(opcional)'}</label><textarea data-f="obs" data-i="${i}" placeholder="Ex.: veio peça de outro modelo">${esc(it.obs || '')}</textarea>` : ''}</div>`).join('')}</div>`;
+      <label>Observação ${it.status !== 'ok' ? '(obrigatória)' : '(opcional)'}</label><textarea data-f="obs" data-i="${i}" placeholder="Ex.: veio peça de outro modelo">${esc(it.obs || '')}</textarea>` : ''}</div>`).join('')}</div>
+  <button class="btn sec" style="margin-bottom:120px" data-act="excluir">Descartar esta abertura</button>`;
 };
 
 function protocolo(rec) {
@@ -430,7 +441,7 @@ V.detail = () => {
   const motOpts = [...new Set([...MOTIVOS, ...(vf.motivo ? [vf.motivo] : [])])];
   const ajCard = !aj ? '' : `<div class="card"><h2>Ajuste do anúncio</h2><span class="badge ${aj.feito ? 'ok' : 'warn'}">${aj.feito ? 'Anúncio ajustado' : 'Aguardando ajuste do anúncio'}</span>
     <p style="margin:8px 0 0">Tipo de ajuste: <b>${esc(aj.tipo)}</b>${aj.obs ? '<br>' + esc(aj.obs) : ''}</p>
-    ${aj.feito ? `<p style="margin:8px 0 0">Anúncio ajustado em ${fmtDT(aj.em)} por ${esc(aj.por)}<br>Alteração: ${esc(aj.alterado)}</p>` : `<label>Ajustado por</label><input id="ajpor" value="${esc(A_.por)}" placeholder="Seu nome">
+    ${aj.feito ? `<p style="margin:8px 0 0">Anúncio ajustado em ${fmtDT(aj.em)} por ${esc(aj.por)}<br>Alteração: ${esc(aj.alterado)}</p>` : `<label>Ajustado por</label><input id="ajpor" value="${esc(A_.por)}" placeholder="Seu nome" ${cfg.user ? 'readonly' : ''}>
     <label class="chk"><input type="checkbox" data-act="ajtoggle" ${A_.ok ? 'checked' : ''}> Anúncio ajustado</label>
     ${A_.ok ? `<label>O que foi alterado</label><textarea id="ajalt" placeholder="Ex.: incluída a compatibilidade com a XTZ 150 2019">${esc(A_.alt)}</textarea>` : ''}`}</div>`;
   const ks = [...new Set(rec.fotos.map(f => f.etapa))];
@@ -454,7 +465,7 @@ V.detail = () => {
   ${v ? `<div class="card"><h2>Verificação</h2><span class="badge ${v.resultado === 'ok' ? 'ok' : 'bad'}">${v.resultado === 'ok' ? 'Voltou como esperado' : 'Problema'}</span>
     <p style="margin:8px 0 0">${fmtDT(v.em)} · por ${esc(v.por)}<br>Destino: <b>${esc(v.destino)}</b>${v.obs ? '<br>' + esc(v.obs) : ''}</p></div>` : `<div class="card"><h2>Verificação</h2>
     ${rec.divergencia ? '<p class="pend">Na abertura foi registrada divergência. Confira as fotos acima.</p>' : ''}
-    <label>Verificado por</label><input id="vpor" value="${esc(vf.por)}" placeholder="Seu nome">
+    <label>Verificado por</label><input id="vpor" value="${esc(vf.por)}" placeholder="Seu nome" ${cfg.user ? 'readonly' : ''}>
     <label>Motivo da devolução</label><select id="vmot"><option value="">Selecione o motivo</option>${motOpts.map(m => `<option ${vf.motivo === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
     <label>Detalhe do motivo (opcional)</label><textarea id="vmobs" placeholder="Ex.: cliente diz que não serviu na moto">${esc(vf.motivoObs)}</textarea>
     <label>Voltou como esperado?</label><div class="seg"><button class="${vf.resultado === 'ok' ? 'on ok' : ''}" data-act="vres" data-v="ok">Sim, como esperado</button><button class="${vf.resultado === 'problema' ? 'on bad' : ''}" data-act="vres" data-v="problema">Não, há problema</button></div>
@@ -464,24 +475,67 @@ V.detail = () => {
     ${vf.ajuste ? `<label>Tipo de ajuste</label><input id="vajt" list="ajsug" value="${esc(vf.ajTipo)}" placeholder="Escolha ou digite" autocomplete="off"><datalist id="ajsug">${AJ_SUG.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <label>Observação do ajuste</label><textarea id="vajo" placeholder="O que precisa ser corrigido no anúncio">${esc(vf.ajObs)}</textarea>` : ''}</div>`}
   <div class="card"><h2>Texto para o protocolo</h2><pre id="prot">${esc(protocolo(rec))}</pre><button class="btn sec" data-act="copiar">Copiar texto</button>
-    ${v && !ajPend ? '' : '<button class="btn sec" style="margin-top:8px" data-act="exportar">Exportar pacote de evidências (ZIP)</button>'}</div>`;
+    ${v && !ajPend ? '' : '<button class="btn sec" style="margin-top:8px" data-act="exportar">Exportar pacote de evidências (ZIP)</button>'}</div>
+  ${isAdmin() ? '<button class="btn danger" style="margin-bottom:80px" data-act="excluir">Excluir esta devolução</button>' : ''}`;
 };
 
+V.login = () => {
+  setHeader('Entrar', false);
+  const f = S.primeiro;
+  setBar(f ? '<button class="btn" data-act="primeiroadmin">Criar administrador e entrar</button>' : '<button class="btn" data-act="entrar">Entrar</button>');
+  return f ? `<div class="card"><h2>Primeiro acesso / recuperar administrador</h2>
+    <p class="note">Use a chave de instalação que está no início do arquivo Codigo.gs (linha "const TOKEN"). Ela não fica guardada no app.</p>
+    <label>Chave de instalação</label><input id="lch" type="password" autocomplete="off">
+    <label>Usuário do administrador</label><input id="lus" autocapitalize="none" autocomplete="off" placeholder="ex.: jean">
+    <label>Nome</label><input id="lnm" autocomplete="off">
+    <label>Senha (mínimo 6 caracteres)</label><input id="lsn" type="password" autocomplete="new-password">
+    <button class="btn sec" style="margin-top:12px" data-act="voltarlogin">Voltar ao login</button></div>`
+  : `<div class="card"><h2>Entrar</h2>
+    <label>Usuário</label><input id="lus" autocapitalize="none" autocomplete="username" value="${esc(S.lastUser || '')}">
+    <label>Senha</label><input id="lsn" type="password" autocomplete="current-password">
+    <p class="note" style="margin-top:12px">Quem cria os usuários é o administrador. Esqueceu a senha? Peça para ele redefinir.</p>
+    <button class="btn ghost" style="margin-top:8px" data-act="primeirotoggle">Primeiro acesso / recuperar administrador</button></div>`;
+};
+V.users = () => {
+  setHeader('Usuários', true); setBar('');
+  const f = S.uf || (S.uf = { usuario: '', nome: '', perfil: 'operador', ativo: true, novo: true });
+  const lista = S.users || [];
+  return `<div class="card"><h2>${f.novo ? 'Novo usuário' : 'Editar ' + esc(f.usuario)}</h2>
+    <label>Usuário (login)</label><input id="uu" value="${esc(f.usuario)}" autocapitalize="none" autocomplete="off" ${f.novo ? '' : 'readonly'} placeholder="ex.: maria">
+    <label>Nome</label><input id="un" value="${esc(f.nome)}" autocomplete="off" placeholder="Nome que aparece nos registros">
+    <label>Perfil</label><select id="up"><option value="operador" ${f.perfil === 'operador' ? 'selected' : ''}>Operador (abre e verifica)</option><option value="admin" ${f.perfil === 'admin' ? 'selected' : ''}>Administrador (também gerencia usuários, base e exclusões)</option></select>
+    <label>${f.novo ? 'Senha (mínimo 6 caracteres)' : 'Nova senha (deixe em branco para manter)'}</label><input id="us" type="password" autocomplete="new-password">
+    <label class="chk"><input type="checkbox" id="ua" ${f.ativo ? 'checked' : ''}> Usuário ativo</label>
+    <button class="btn" style="margin-top:12px" data-act="usalvar">${f.novo ? 'Criar usuário' : 'Salvar alterações'}</button>
+    ${f.novo ? '' : '<button class="btn sec" style="margin-top:8px" data-act="unovo">Cancelar edição</button>'}</div>
+  <div class="card"><h2>Colaboradores</h2>${lista.length ? lista.map(u => `<div class="li"><div class="t"><b>${esc(u.nome)}</b><span>${esc(u.login)} · ${u.perfil === 'admin' ? 'administrador' : 'operador'}${u.ativo ? '' : ' · INATIVO'}</span></div><button class="btn sec sm" data-act="uedit" data-u="${esc(u.login)}">Editar</button></div>`).join('') : '<p class="note">Nenhum usuário ainda.</p>'}</div>`;
+};
 V.cfg = () => {
   setHeader('Configurações', true); setBar('<button class="btn" data-act="salvarcfg">Salvar</button>');
-  return `<div class="card"><label>Operador padrão</label><input id="cop" value="${esc(cfg.operador || '')}" placeholder="Nome">
+  const u = cfg.user;
+  return `${u ? `<div class="card"><h2>Minha conta</h2><p style="margin:0 0 10px">Conectado como <b>${esc(u.nome)}</b> (${esc(u.login)}) · ${u.perfil === 'admin' ? 'administrador' : 'operador'}</p>
+    <button class="btn sec" data-act="senha">Alterar minha senha</button>
+    ${u.perfil === 'admin' ? '<button class="btn ghost" style="margin-top:8px" data-act="usuarios">Gerenciar usuários</button>' : ''}
+    <button class="btn sec" style="margin-top:8px" data-act="sair">Sair</button></div>` : ''}
+  <div class="card">${u ? '' : `<label>Operador padrão</label><input id="cop" value="${esc(cfg.operador || '')}" placeholder="Nome">`}
     <label>Endereço do servidor Google (sincronização)</label><input id="csu" value="${esc(cfg.syncUrl || '')}" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off">
-    <label>Chave de acesso</label><input id="cst" value="${esc(cfg.syncToken || '')}" placeholder="Chave do arquivo Codigo.gs" autocomplete="off">
     <button class="btn ghost" style="margin-top:10px" data-act="testar">Testar conexão</button>
     <button class="btn sec" style="margin-top:8px" data-act="linkcfg">Copiar link de configuração para a equipe</button>
-    <p class="note" style="margin-top:6px">O link preenche o endereço e a chave em outro celular. Quem tiver o link consegue configurar o app, então envie só para a equipe.</p>
-    </div><div class="card"><h2>Base de pedidos (Magazord)</h2><p class="note" id="bstat" style="margin:0 0 10px">Carregando…</p>
+    <p class="note" style="margin-top:6px">O link preenche só o endereço do servidor em outro aparelho. Cada pessoa entra com o próprio usuário e senha.</p>
+    </div>${isAdmin() ? `<div class="card"><h2>Base de pedidos (Magazord)</h2><p class="note" id="bstat" style="margin:0 0 10px">Carregando…</p>
     <button class="btn ghost" data-act="atualizarbase">Importar relatório de notas fiscais</button>
-    <p class="note" style="margin-top:8px">Use o relatório "Notas fiscais margem" (analítico), em .xls ou .xlsx. Do relatório saem só pedido, NF, SKU, produto, marca, canal e quantidade: custos e margens não são enviados. Importar de novo atualiza só os pedidos que estão no arquivo e mantém todos os outros.</p></div>`;
+    <p class="note" style="margin-top:8px">Use o relatório "Notas fiscais margem" (analítico), em .xls ou .xlsx. Do relatório saem só pedido, NF, SKU, produto, marca, canal e quantidade: custos e margens não são enviados. Importar de novo atualiza só os pedidos que estão no arquivo e mantém todos os outros.</p></div>` : ''}`;
 };
 
-async function render(keep) { const y = window.scrollY; const h = await V[S.view](); $('#app').innerHTML = h; window.scrollTo(0, keep ? y : 0); }
+let lastView = null;
+async function render(keep) {
+  if (needLogin() && S.view !== 'cfg') S.view = 'login';
+  const y = window.scrollY, mudou = lastView !== S.view;
+  const h = await V[S.view](); $('#app').innerHTML = h; lastView = S.view;
+  window.scrollTo(0, mudou ? (S.view === 'home' ? (S.homeY || 0) : 0) : y);
+}
 function go(v) {
+  if (S.view === 'home' && v !== 'home') S.homeY = window.scrollY;
   if (v === 'home') { if (depth) { depth = 0; ignorePop++; history.back(); } }
   else if (S.view === 'home') { history.pushState({ v }, ''); depth = 1; }
   else history.replaceState({ v }, '');
@@ -543,8 +597,10 @@ async function exportar() {
 let syncing = false;
 const b64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
 async function srv(body) {
-  const r = await fetch(cfg.syncUrl, { method: 'POST', body: JSON.stringify({ ...body, token: cfg.syncToken }) });
-  const j = await r.json(); if (!j.ok) throw new Error(j.erro || 'erro'); return j;
+  const r = await fetch(cfg.syncUrl, { method: 'POST', body: JSON.stringify({ ...body, sessao: cfg.sessao || '' }) });
+  const j = await r.json();
+  if (!j.ok && j.erro === 'SESSAO_INVALIDA') { cfg.sessao = ''; cfg.user = null; saveCfg(); if (S.view !== 'login') { S.view = 'login'; render(); } throw new Error('Sessão expirada. Entre novamente.'); }
+  if (!j.ok) throw new Error(j.erro || 'erro'); return j;
 }
 function dadosRegistro(rec) {
   return { id: rec.id, criadaEm: rec.criadaEm, pedido: rec.pedido || 'NÃO IDENTIFICADO', pedidoMkt: rec.pedidoMkt || '', nf: rec.nf || '', rastreio: rec.rastreio || '', marketplace: rec.marketplace, motivo: rec.motivo || '', motivoObs: rec.motivoObs || '', operador: rec.operador,
@@ -558,7 +614,7 @@ function jsonRegistro(rec) {
   return { ...r, atualizadoEm: rec.atualizadoEm || rec.criadaEm, temVideo: !!video || !!rec.temVideo, fotos: rec.fotos.map(f => ({ id: f.id, etapa: f.etapa, ts: f.ts, nome: f.nome })) };
 }
 async function sincronizar(rec) {
-  if (!cfg.syncUrl || !cfg.syncToken || rec.status !== 'concluida') return false;
+  if (!online() || rec.status !== 'concluida') return false;
   const mes = rec.mes || (rec.mes = ymd(rec.criadaEm).slice(0, 7)), cont = {};
   const pasta = rec.pastaNome || (rec.pastaNome = slug(nome(rec)) + '_' + rec.id);
   try {
@@ -575,7 +631,7 @@ async function sincronizar(rec) {
 }
 async function sincronizarTodos(manual) {
   if (syncing) return;
-  if (!cfg.syncUrl || !cfg.syncToken) { if (manual) toast('Configure o servidor em ⚙ Configurações.'); return; }
+  if (!online()) { if (manual) toast('Configure o servidor em ⚙ Configurações.'); return; }
   syncing = true; let ok = 0, fail = 0;
   try { for (const r of (await all()).filter(r => r.status === 'concluida' && r.syncDirty)) (await sincronizar(r)) ? ok++ : fail++; }
   finally { syncing = false; }
@@ -588,11 +644,12 @@ window.addEventListener('online', () => sincronizarTodos());
 let pulling = false;
 const b64ToBlob = (b, t) => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: t || 'image/jpeg' }); };
 async function puxarRegistros(manual) {
-  if (pulling || !cfg.syncUrl || !cfg.syncToken) return;
+  if (pulling || !online()) return;
   pulling = true; let novos = 0, erro = '';
   try {
     const j = await srv({ acao: 'registros' });
     const locais = new Map((await all()).map(r => [r.id, r]));
+    for (const id of j.excluidos || []) if (locais.has(id)) { await del(id); locais.delete(id); novos++; if (S.rec && S.rec.id === id) { S.rec = null; if (S.view !== 'home') { S.view = 'home'; depth = 0; } } }
     for (const str of j.registros || []) {
       let r; try { r = JSON.parse(str); } catch (e) { continue; }
       const l = locais.get(r.id);
@@ -660,18 +717,70 @@ async function atualizarBase(file) {
 }
 async function baseStatus() {
   const el = $('#bstat'); if (!el) return;
-  if (!cfg.syncUrl || !cfg.syncToken) { el.textContent = 'Salve o endereço e a chave do servidor acima para importar a base.'; return; }
+  if (!online()) { el.textContent = 'Entre com seu usuário para importar a base.'; return; }
   try {
-    const u = cfg.syncUrl + (cfg.syncUrl.includes('?') ? '&' : '?') + 'acao=ping&token=' + encodeURIComponent(cfg.syncToken);
-    const j = await (await fetch(u)).json(), m = j.base, e2 = $('#bstat'); if (!e2) return;
+    const j = await srv({ acao: 'basemeta' }), m = j.base, e2 = $('#bstat'); if (!e2) return;
     e2.textContent = m ? `Base com ${m.linhas} itens de nota, de ${fmtD(m.de)} a ${fmtD(m.ate)} (importada em ${fmtDT(m.em)}).` : 'Nenhuma base importada ainda.';
   } catch (e) { const e2 = $('#bstat'); if (e2) e2.textContent = 'Não foi possível consultar o servidor.'; }
+}
+
+async function aposLogin(j) {
+  cfg.sessao = j.sessao; cfg.user = j.usuario; cfg.operador = j.usuario.nome; saveCfg();
+  S.view = 'home'; S.lastUser = ''; await render(); toast('Olá, ' + j.usuario.nome + '!');
+  sincronizarTodos().then(() => puxarRegistros());
 }
 
 /* ---------- ações ---------- */
 const A = {
   voltar() { if (modalHist) return closeModal(); if (S.view === 'home') return; if (depth) history.back(); else voltarHome(); },
   camfechar() { closeModal(); },
+  primeirotoggle() { S.primeiro = true; render(); },
+  voltarlogin() { S.primeiro = false; render(); },
+  async entrar() {
+    const us = ($('#lus').value || '').trim(), sn = $('#lsn').value || '';
+    if (!us || !sn) return toast('Informe usuário e senha.');
+    try { toast('Entrando…'); const j = await srv({ acao: 'login', usuario: us, senha: sn }); await aposLogin(j); }
+    catch (e) { S.lastUser = us; toast(String(e.message || e).slice(0, 100)); }
+  },
+  async primeiroadmin() {
+    const ch = $('#lch').value, us = ($('#lus').value || '').trim(), nm = ($('#lnm').value || '').trim(), sn = $('#lsn').value || '';
+    if (!ch || !us || !nm || !sn) return toast('Preencha todos os campos.');
+    try { toast('Criando…'); const j = await srv({ acao: 'admin_chave', chave: ch, usuario: us, nome: nm, senha: sn }); S.primeiro = false; await aposLogin(j); }
+    catch (e) { toast(String(e.message || e).slice(0, 100)); }
+  },
+  sair() { cfg.sessao = ''; cfg.user = null; saveCfg(); S.rec = null; S.draft = null; S.vf = null; S.aj = null; S.view = 'login'; depth = 0; render(); },
+  senha() {
+    openModal(`<div class="dlg"><h2>Alterar minha senha</h2><label>Senha atual</label><input id="sa" type="password" autocomplete="current-password"><label>Nova senha (mínimo 6 caracteres)</label><input id="sn1" type="password" autocomplete="new-password"><label>Repita a nova senha</label><input id="sn2" type="password" autocomplete="new-password"><button class="btn" data-act="senhaok">Salvar nova senha</button><button class="btn sec" data-act="fechar">Cancelar</button></div>`);
+  },
+  async senhaok() {
+    const a = $('#sa').value, n1 = $('#sn1').value, n2 = $('#sn2').value;
+    if (n1.length < 6) return toast('A nova senha precisa ter pelo menos 6 caracteres.');
+    if (n1 !== n2) return toast('As senhas novas não são iguais.');
+    try { await srv({ acao: 'minha_senha', atual: a, nova: n1 }); closeModal(); toast('Senha alterada.'); } catch (e) { toast(String(e.message || e).slice(0, 100)); }
+  },
+  async usuarios() { try { S.users = (await srv({ acao: 'usuarios_listar' })).usuarios; S.uf = null; go('users'); } catch (e) { toast(String(e.message || e).slice(0, 100)); } },
+  unovo() { S.uf = null; render(); },
+  uedit(d) { const u = (S.users || []).find(x => x.login === d.u); if (!u) return; S.uf = { usuario: u.login, nome: u.nome, perfil: u.perfil, ativo: u.ativo, novo: false }; render(); window.scrollTo(0, 0); },
+  async usalvar() {
+    const f = S.uf || { novo: true };
+    const body = { acao: 'usuarios_salvar', usuario: $('#uu').value.trim(), nome: $('#un').value.trim(), perfil: $('#up').value, ativo: $('#ua').checked, senha: $('#us').value };
+    try { const j = await srv(body); S.users = j.usuarios; S.uf = null; toast(f.novo ? 'Usuário criado.' : 'Usuário atualizado.'); await render(); window.scrollTo(0, 0); }
+    catch (e) { toast(String(e.message || e).slice(0, 110)); }
+  },
+  excluir() {
+    const r = S.rec; if (!r) return; const sync = r.status === 'concluida';
+    openModal(`<div class="dlg"><h2>${sync ? 'Excluir devolução' : 'Descartar abertura'}</h2><p>${esc(nome(r))} · ${r.fotos.length} foto(s)</p><p class="note">${sync ? 'Remove a devolução do app e da planilha. A pasta de fotos vai para a lixeira do Drive (recuperável por 30 dias). A exclusão fica registrada com seu nome.' : 'Esta abertura ainda não foi concluída nem enviada. As fotos serão apagadas deste aparelho.'}</p><label>Motivo da ${sync ? 'exclusão' : 'desistência'} (obrigatório)</label><textarea id="exm" placeholder="Ex.: teste / lançada em duplicidade"></textarea><button class="btn danger" data-act="excluirok">${sync ? 'Excluir definitivamente' : 'Descartar'}</button><button class="btn sec" data-act="fechar">Cancelar</button></div>`);
+  },
+  async excluirok() {
+    const r = S.rec, mot = ($('#exm').value || '').trim(); if (!r) return;
+    if (mot.length < 3) return toast('Informe o motivo.');
+    try {
+      if (r.status === 'concluida' && online()) await srv({ acao: 'excluir', id: r.id, mes: r.mes || '', pasta: r.pastaNome || '', pedido: nome(r), motivo: mot });
+      await del(r.id);
+    } catch (e) { return toast(String(e.message || e).slice(0, 110)); }
+    closeModal(); await new Promise(x => setTimeout(x, 200));
+    S.rec = null; S.vf = null; S.aj = null; toast('Devolução excluída.'); go('home');
+  },
   camshot() {
     const v = $('#cv'); if (!v || !v.videoWidth) return toast('Aguarde a câmera abrir.');
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
@@ -746,9 +855,9 @@ const A = {
   exportar,
   tab(d) { S.tab = d.v; render(); },
   async linkcfg() {
-    if (!cfg.syncUrl || !cfg.syncToken) return toast('Salve o endereço e a chave antes.');
+    if (!cfg.syncUrl) return toast('Salve o endereço do servidor antes.');
     if (!/^https?:$/.test(location.protocol)) return toast('Gere o link depois de publicar o app (endereço https).');
-    const j = btoa(unescape(encodeURIComponent(JSON.stringify({ u: cfg.syncUrl, t: cfg.syncToken })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const j = btoa(unescape(encodeURIComponent(JSON.stringify({ u: cfg.syncUrl })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const link = location.origin + location.pathname + '#config=' + j;
     try { await navigator.clipboard.writeText(link); toast('Link copiado. Envie para a equipe.'); }
     catch (e) { $('#app').insertAdjacentHTML('afterbegin', `<div class="card"><h2>Link de configuração</h2><pre>${esc(link)}</pre></div>`); toast('Copie o link mostrado na tela.'); }
@@ -776,10 +885,15 @@ const A = {
   },
   sync() { sincronizarTodos(true); },
   async testar() {
-    const u = ($('#csu').value || '').trim(), t = ($('#cst').value || '').trim();
-    if (!u || !t) return toast('Preencha o endereço e a chave.');
-    try { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'acao=ping&token=' + encodeURIComponent(t)); const j = await r.json(); if (j.ok) { cfg.syncUrl = u; cfg.syncToken = t; saveCfg(); sincronizarTodos(); } toast(j.ok ? 'Conexão OK ✓ e salva neste aparelho.' : 'Chave não confere.'); }
-    catch (e) { toast('Não foi possível conectar. Confira o endereço.'); }
+    const u = ($('#csu').value || '').trim();
+    if (!u) return toast('Preencha o endereço.');
+    try {
+      const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'acao=ping'); const j = await r.json();
+      if (!j.ok) return toast('O endereço respondeu, mas não parece ser o servidor das devoluções.');
+      if (u !== cfg.syncUrl) { cfg.syncUrl = u; cfg.sessao = ''; cfg.user = null; } saveCfg();
+      toast(j.comUsuarios ? 'Conexão OK ✓ Entre com seu usuário.' : 'Conexão OK ✓ Ainda não há usuários: use "Primeiro acesso" na tela de login.');
+      if (needLogin()) { go('home'); }
+    } catch (e) { toast('Não foi possível conectar. Confira o endereço.'); }
   },
   vres(d) { syncVf(); S.vf.resultado = d.v; render(); },
   async confirmarverif() {
@@ -800,12 +914,12 @@ const A = {
   async csv() { baixar(new Blob([csvRows(await all())], { type: 'text/csv;charset=utf-8' }), `devolucoes_${ymd(new Date())}.csv`); },
   async cfg() { await go('cfg'); baseStatus(); },
   async atualizarbase() {
-    if (!cfg.syncUrl || !cfg.syncToken) return toast('Salve o endereço e a chave do servidor antes.');
+    if (!online()) return toast('Entre com seu usuário antes.');
     const f = await pick('.xls,.xlsx,.csv', false); if (!f) return;
     try { await atualizarBase(f); } catch (e) { toast(String(e.message || e).slice(0, 110)); }
     baseStatus();
   },
-  salvarcfg() { cfg.operador = $('#cop').value.trim(); cfg.syncUrl = $('#csu').value.trim(); cfg.syncToken = $('#cst').value.trim(); saveCfg(); sincronizarTodos(); toast('Salvo.'); go('home'); }
+  salvarcfg() { const c = $('#cop'); if (c) cfg.operador = c.value.trim(); const u = $('#csu').value.trim(); if (u !== (cfg.syncUrl || '')) { cfg.syncUrl = u; cfg.sessao = ''; cfg.user = null; } saveCfg(); sincronizarTodos(); toast('Salvo.'); go('home'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && A[b.dataset.act]) A[b.dataset.act](b.dataset, b); });
 document.addEventListener('input', async e => {
@@ -821,7 +935,7 @@ try {
   const m = location.hash.match(/^#config=([A-Za-z0-9_-]+)$/);
   if (m) {
     const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
-    if (j.u && j.t) { cfg.syncUrl = String(j.u); cfg.syncToken = String(j.t); saveCfg(); cfgAplicada = true; }
+    if (j.u) { if (String(j.u) !== cfg.syncUrl) { cfg.sessao = ''; cfg.user = null; } cfg.syncUrl = String(j.u); delete cfg.syncToken; saveCfg(); cfgAplicada = true; }
     history.replaceState(null, '', location.pathname + location.search);
   }
 } catch (e) {}
