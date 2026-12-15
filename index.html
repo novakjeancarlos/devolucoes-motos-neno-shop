@@ -29,6 +29,14 @@ textarea{min-height:64px;resize:vertical}
 .dlg h2{margin:0}.dlg p{margin:0}
 .btn.sm{min-height:42px;font-size:14px;width:auto;padding:8px 14px}
 .btn[disabled]{opacity:.4}
+.btn,.chip,.li[data-act],.th img{transition:transform .08s,filter .08s,opacity .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:active,.chip:active,.seg button:active{transform:scale(.96);filter:brightness(.82)}
+.li[data-act]:active{background:#eef2ff}
+.busy{pointer-events:none;opacity:.8}
+.busy .sp,.sp{display:inline-block;width:1em;height:1em;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-.15em;margin-right:8px}
+.chip.busy .sp{margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pill{display:inline-block;font:700 11px system-ui;padding:3px 9px;border-radius:999px;background:#ede9fe;color:#5b21b6;text-transform:uppercase}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{border:1.5px solid #d1d5db;background:#fff;border-radius:999px;padding:10px 16px;font:600 14px system-ui;color:var(--ink)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -151,16 +159,17 @@ const SITLAB = { andamento: 'Em andamento', verificar: 'A verificar', ajuste: 'A
 const DESTINOS = ['Reestoque (voltou ok)', 'Separar para avaria / descarte', 'Aguardando protocolo no marketplace', 'Devolver ao fornecedor / garantia'];
 const tocar = r => { r.syncDirty = true; r.atualizadoEm = new Date().toISOString(); };
 const estado = r => r.status !== 'concluida' ? 'andamento' : !r.verif ? 'verificar' : (r.verif.ajuste && !r.verif.ajuste.feito) ? 'ajuste' : 'verificada';
-const newVf = r => ({ por: cfg.operador || '', resultado: '', destino: '', obs: '', motivo: (r && r.motivo) || '', motivoObs: (r && r.motivoObs) || '', ajuste: false, ajTipo: '', ajObs: '' });
+const newVf = r => ({ por: cfg.operador || '', resultado: '', destino: '', obs: '', motivo: (r && r.motivo) || '', motivoObs: (r && r.motivoObs) || '', ajuste: false, ajTipo: '', ajObs: '', nfDev: false, pedAlt: false });
 const newAj = () => ({ por: cfg.operador || '', ok: false, alt: '' });
 const nome = r => r.pedido || r.pedidoMkt || (r.nf ? 'NF ' + r.nf : '') || r.rastreio || ('SEM-ID-' + r.id.slice(-4).toUpperCase());
-const resumoItens = r => r.itens.map(i => `${i.cod} ×${i.qtdRec ?? i.qtdEsp}`).join(', ');
+const resumoItens = r => r.cancelado && r.itens.length === 1 && r.itens[0].cod === 'CANCELADO' ? 'itens não encontrados na base' : r.itens.map(i => `${i.cod} ×${i.qtdRec ?? i.qtdEsp}`).join(', ');
 const DEMO = [
   { cod: 'EXEMPLO-001', desc: 'Item de exemplo (modo demonstração)', qtdEsp: 1 },
   { cod: 'EXEMPLO-002', desc: 'Outro item de exemplo', qtdEsp: 2 }
 ];
 
 function etapas(rec) {
+  if (rec.cancelado) return [{ k: 'nf', t: 'Nota fiscal', d: 'Foto da NF com número e data legíveis' }];
   const e = [
     { k: 'fechada', t: 'Embalagem fechada', d: 'Etiqueta de envio visível na caixa' },
     { k: 'etiqueta', t: 'Etiqueta de envio / NF', d: 'Código de rastreio ou NF legível' },
@@ -178,7 +187,7 @@ function labelEtapa(rec, k) {
 function pendencias(rec) {
   const p = [];
   etapas(rec).forEach(e => { if (!fotosDe(rec, e.k).length) p.push('foto: ' + e.t); });
-  rec.itens.forEach(it => {
+  if (!rec.cancelado) rec.itens.forEach(it => {
     if (it.naoIdent) return;
     if (!it.status) p.push('conferir: ' + it.cod);
     else if (it.status !== 'ok' && !(it.obs || '').trim()) p.push('observação: ' + it.cod);
@@ -303,6 +312,20 @@ async function scan() {
   })();
 }
 
+/* ---------- cancelado antes de enviar ---------- */
+function parseEmissao(t) {
+  t = String(t || '').trim(); if (!t) return null;
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  let y, mo, d, h, mi, se, soData = false;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; if (m[4] === undefined) soData = true; h = +(m[4] || 23); mi = +(m[5] || 59); se = +(m[6] || 59); }
+  else if ((m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/))) { y = +m[3]; mo = +m[2]; d = +m[1]; if (m[4] === undefined) soData = true; h = +(m[4] || 23); mi = +(m[5] || 59); se = 59; }
+  else return null;
+  const dt = new Date(y, mo - 1, d, h, mi, se); return isNaN(dt) ? null : dt;
+}
+const isoLocal = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+const fmtEm = dt => dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtEmTxt = t => { const dt = parseEmissao(t); return dt ? fmtEm(dt) : (t || ''); };
+
 /* ---------- consulta de pedido ---------- */
 const mapItens = l => (l || []).map(i => ({ cod: String(i.cod ?? i.codigo ?? ''), desc: i.desc ?? i.descricao ?? '', qtdEsp: Number(i.qtd ?? i.quantidade) || 1 }));
 const normMp = m => { m = String(m || '').toLowerCase(); return m.includes('mercado') ? 'Mercado Livre' : m.includes('shopee') ? 'Shopee' : m.includes('site') ? 'Site próprio' : ''; };
@@ -312,7 +335,7 @@ async function lookupPedido(codigo) {
   if (online()) {
     const j = await srv({ acao: 'pedido', codigo });
     if (!j.encontrado) return { naoEncontrado: true, baseAte: j.baseAte || '' };
-    return { itens: mapItens(j.itens), pedido: j.pedido || '', pedidoMkt: j.pedidoMkt || '', nf: j.nf || '', marketplace: normMp(j.marketplace) };
+    return { itens: mapItens(j.itens), pedido: j.pedido || '', pedidoMkt: j.pedidoMkt || '', nf: j.nf || '', data: j.data || '', marketplace: normMp(j.marketplace) };
   }
   return undefined;
 }
@@ -342,6 +365,30 @@ async function buscarItens() {
   } catch (e) { toast(String(e.message || e).slice(0, 90)); }
   render();
 }
+async function iniciarCancelado(d) {
+  d.erroCanc = '';
+  if (!d.marketplace) return toast('Escolha o marketplace (canal de venda).');
+  const nf = (d.nf || '').trim(); if (!nf) return toast('Informe o número da nota fiscal.');
+  let emissao = null, itens = [], pedido = '', pedidoMkt = '';
+  if (online()) {
+    try {
+      const r = await lookupPedido(nf);
+      if (r && !r.naoEncontrado) { itens = r.itens; pedido = r.pedido; pedidoMkt = r.pedidoMkt; if (r.marketplace && !d.mpManual) d.marketplace = r.marketplace; emissao = parseEmissao(r.data); }
+    } catch (e) { return toast(String(e.message || e).slice(0, 90)); }
+  }
+  if (!emissao) {
+    const m = parseEmissao((d.nfEmissao || '').replace('T', ' '));
+    if (!m || !d.nfEmissao) { d.pedirEmissao = true; d.erroCanc = 'NF não localizada na base: informe a data e a hora da emissão da nota.'; toast(d.erroCanc); render(); return; }
+    emissao = m;
+  }
+  const horas = (Date.now() - emissao.getTime()) / 36e5;
+  if (horas < 24) { d.erroCanc = `Nota emitida em ${fmtEm(emissao)}, há menos de 24 h. Faça o cancelamento da nota fiscal; não é necessário registrar devolução.`; toast('Nota com menos de 24 h: cancele a nota.'); render(); return; }
+  cfg.operador = d.operador.trim(); saveCfg();
+  if (!itens.length) itens = [{ cod: 'CANCELADO', desc: 'NF ' + nf + ' (itens não encontrados na base)', qtdEsp: 1 }];
+  S.rec = { id: uid(), criadaEm: new Date().toISOString(), operador: d.operador.trim(), marketplace: d.marketplace, pedido, nf, rastreio: '', pedidoMkt, motivo: 'CANCELADO ANTES DE ENVIAR', motivoObs: '', verif: null, cancelado: true, nfEmissao: isoLocal(emissao),
+    itens: itens.map(i => ({ ...i, status: '', qtdRec: null, obs: '', semConf: true })), fotos: [], video: null, status: 'aberta', divergencia: false };
+  await put(S.rec); S.draft = null; go('work');
+}
 function syncIdent() {
   const r = S.rec; if (!r) return; const a = $('#ipd'), b = $('#inf'), c = $('#irt');
   if (a) r.pedido = a.value.trim(); if (b) r.nf = b.value.trim(); if (c) r.rastreio = c.value.trim();
@@ -356,6 +403,7 @@ function syncVf() {
 function syncDraft() {
   const d = S.draft; if (!d) return;
   const op = $('#op'), pe = $('#ped'), nf = $('#nf'), mo = $('#mot'), mb = $('#mobs'), rt = $('#rt');
+  const em = $('#nfem'); if (em) d.nfEmissao = em.value;
   if (op) d.operador = op.value; if (pe) d.pedido = pe.value; if (nf) d.nf = nf.value; if (rt) d.rastreio = rt.value; if (mo) d.motivo = mo.value; if (mb) d.motivoObs = mb.value;
 }
 
@@ -378,35 +426,40 @@ V.home = async () => {
   const lista = S.tab === 'todas' ? recs : recs.filter(r => estado(r) === S.tab);
   const tabs = [['verificar', 'A verificar', c.verificar], ['ajuste', 'Aguardando ajuste', c.ajuste], ['andamento', 'Em andamento', c.andamento], ['verificada', 'Verificadas', c.verificada], ['todas', 'Todas', recs.length]];
   setBar(`<button class="btn" data-act="novo">+ Nova devolução</button>`);
-  const badge = r => { const e = estado(r); return e === 'andamento' ? '<span class="badge warn">Em andamento</span>' : e === 'ajuste' ? '<span class="badge warn">Aguardando ajuste do anúncio</span>' : e === 'verificar' ? `<span class="badge ${r.divergencia || r.itens.some(i => i.naoIdent) ? 'bad' : 'warn'}">${r.itens.some(i => i.naoIdent) ? 'Identificar pedido' : r.divergencia ? 'Verificar · divergência' : 'Verificar'}</span>` : `<span class="badge ${r.verif.resultado === 'ok' ? 'ok' : 'bad'}">${r.verif.resultado === 'ok' ? 'Verificada · ok' : 'Verificada · problema'}${r.verif.ajuste ? ' · anúncio ajustado' : ''}</span>`; };
+  const badge = r => { const e = estado(r); if (r.cancelado && e === 'verificar') return '<span class="badge warn">Verificar · cancelado</span>'; if (r.cancelado && e === 'verificada') return '<span class="badge ok">Verificada · cancelado</span>'; return e === 'andamento' ? '<span class="badge warn">Em andamento</span>' : e === 'ajuste' ? '<span class="badge warn">Aguardando ajuste do anúncio</span>' : e === 'verificar' ? `<span class="badge ${r.divergencia || r.itens.some(i => i.naoIdent) ? 'bad' : 'warn'}">${r.itens.some(i => i.naoIdent) ? 'Identificar pedido' : r.divergencia ? 'Verificar · divergência' : 'Verificar'}</span>` : `<span class="badge ${r.verif.resultado === 'ok' ? 'ok' : 'bad'}">${r.verif.resultado === 'ok' ? 'Verificada · ok' : 'Verificada · problema'}${r.verif.ajuste ? ' · anúncio ajustado' : ''}</span>`; };
   return `<div class="stats"><div class="stat"><b>${hoje.length}</b><span>hoje</span></div><div class="stat"><b style="color:var(--warn)">${c.verificar}</b><span>a verificar</span></div><div class="stat"><b style="color:var(--warn)">${c.ajuste}</b><span>aguard. ajuste</span></div><div class="stat"><b style="color:var(--bad)">${dv}</b><span>com problema (hoje)</span></div></div>
   <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><div class="note" style="flex:1">${!cfg.syncUrl ? 'Sincronização com o Drive não configurada (dados só neste aparelho).' : pend ? `⟳ ${pend} registro(s) aguardando envio ao Drive` : '✓ Tudo sincronizado com o Drive'}</div>${cfg.syncUrl && pend ? '<button class="btn sm" data-act="sync">Enviar agora</button>' : ''}${cfg.syncUrl ? '<button class="btn sec sm" data-act="puxar">Atualizar</button>' : ''}</div>
   <div class="chips" style="margin-bottom:12px">${tabs.map(t => `<button class="chip ${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}">${t[1]} (${t[2]})</button>`).join('')}</div>
   <div class="card">${lista.length ? lista.slice(0, 80).map(r => `
-    <div class="li" data-act="abrir" data-id="${r.id}"><div class="t"><b>${esc(nome(r))}${r.pedido && r.nf ? ' · NF ' + esc(r.nf) : ''}</b><span>${esc(resumoItens(r))}</span><span>${esc(r.motivo || 'motivo a definir')} · ${esc(r.marketplace)} · ${fmtDT(r.criadaEm)}</span></div>${badge(r)}</div>`).join('') : '<p class="note">Nada nesta lista.</p>'}</div>
+    <div class="li" data-act="abrir" data-id="${r.id}"><div class="t"><b>${esc(nome(r))}${r.pedido && r.nf ? ' · NF ' + esc(r.nf) : ''}</b><span>${esc(resumoItens(r))}</span><span>${r.cancelado ? '<span class="pill">Cancelado antes de enviar</span>' : esc(r.motivo || 'motivo a definir')} · ${esc(r.marketplace)} · ${fmtDT(r.criadaEm)}</span></div>${badge(r)}</div>`).join('') : '<p class="note">Nada nesta lista.</p>'}</div>
   ${recs.length ? '<button class="btn sec" data-act="csv">Exportar planilha (CSV)</button>' : ''}`;
 };
 
 V.new = () => {
   setHeader('Nova devolução', true);
   const d = S.draft;
-  setBar(`<button class="btn" data-act="iniciar">Iniciar conferência</button>`);
+  setBar(`<button class="btn" data-act="iniciar">${d.cancelado ? 'Verificar nota e iniciar' : 'Iniciar conferência'}</button>`);
   return `<div class="card">
     <label>Quem está abrindo</label><input id="op" value="${esc(d.operador)}" placeholder="Seu nome" autocomplete="off" ${cfg.user ? 'readonly' : ''}>
     <label>Marketplace</label><div class="chips">${MPS.map(m => `<button class="chip ${d.marketplace === m ? 'on' : ''}" data-act="mp" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+    <div style="margin-top:10px"><button class="chip ${d.cancelado ? 'on' : ''}" data-act="canc">Pedido cancelado antes de enviar</button></div>
+    ${d.cancelado ? `<p class="note">Pedido cancelado antes do envio, com mais de 24 h desde a emissão da NF (não dá mais para cancelar a nota). Escolha o marketplace e informe a NF.</p>
+    <label>Número da nota fiscal</label><input id="nf" value="${esc(d.nf)}" placeholder="NF de venda" inputmode="numeric" autocomplete="off">
+    ${d.pedirEmissao ? `<label>Data e hora da emissão da NF (NF não localizada na base)</label><input id="nfem" type="datetime-local" value="${esc(d.nfEmissao || '')}">` : ''}
+    ${d.erroCanc ? `<p class="pend" style="margin-top:10px">${esc(d.erroCanc)}</p>` : ''}</div>` : `
     <label>Pedido (Magazord ou marketplace)</label>
     <div class="row"><input id="ped" value="${esc(d.pedido)}" placeholder="Digite ou escaneie" inputmode="text" autocomplete="off"><button class="btn sec fix" style="width:auto" data-act="scan">📷 Ler</button></div>
     <label>Número da nota fiscal (opcional)</label><input id="nf" value="${esc(d.nf)}" placeholder="NF de venda ou de devolução" inputmode="numeric" autocomplete="off">
     <label>Código de rastreio / outro identificador (opcional)</label><input id="rt" value="${esc(d.rastreio)}" placeholder="Da etiqueta de envio" autocomplete="off">
     <div style="margin-top:12px"><button class="btn ghost" data-act="buscar">Buscar itens do pedido</button></div>
     ${d.pedidoMkt ? `<p class="note" style="margin:8px 0 0">Pedido no marketplace: <b>${esc(d.pedidoMkt)}</b></p>` : '<p class="note" style="margin:8px 0 0">Funciona com o pedido do Magazord, o pedido do marketplace ou a NF. O rastreio não consta no relatório.</p>'}
-    <div style="margin-top:10px"><button class="chip ${d.semId ? 'on' : ''}" data-act="semid">Não consigo identificar o pedido</button></div>${d.semId ? '<p class="note">Será aberta sem identificação. As fotos e os dados vão para o Drive agora, e o pedido é identificado na verificação.</p>' : ''}</div>
-  <div class="card"><h2>Itens esperados ${d.demo ? '<span class="demo">· EXEMPLO</span>' : ''}</h2>
+    <div style="margin-top:10px"><button class="chip ${d.semId ? 'on' : ''}" data-act="semid">Não consigo identificar o pedido</button></div>${d.semId ? '<p class="note">Será aberta sem identificação. As fotos e os dados vão para o Drive agora, e o pedido é identificado na verificação.</p>' : ''}`}</div>
+  ${d.cancelado ? '' : `<div class="card"><h2>Itens esperados ${d.demo ? '<span class="demo">· EXEMPLO</span>' : ''}</h2>
     ${d.itens.length ? d.itens.map((it, i) => `<div class="li"><div class="t"><b>${esc(it.cod)}</b><span>${esc(it.desc)} · qtd ${it.qtdEsp}</span></div><button class="btn sec sm" data-act="rmitem" data-i="${i}">Remover</button></div>`).join('') : '<p class="note">Busque o pedido ou adicione os itens abaixo.</p>'}
     <h2 style="margin-top:14px">Adicionar item manualmente</h2>
     <div class="row"><input id="ic" placeholder="Código"><input id="iq" type="number" min="1" value="1" style="max-width:80px"></div>
     <input id="id" placeholder="Descrição (opcional)" style="margin-top:8px">
-    <button class="btn sec" style="margin-top:8px" data-act="additem">Adicionar</button></div>`;
+    <button class="btn sec" style="margin-top:8px" data-act="additem">Adicionar</button></div>`}`;
 };
 
 V.work = () => {
@@ -414,23 +467,24 @@ V.work = () => {
   const pend = pendencias(rec);
   setBar(`${pend.length ? `<p class="pend">Falta: ${esc(pend.slice(0, 3).join(' · '))}${pend.length > 3 ? ` +${pend.length - 3}` : ''}</p>` : ''}<button class="btn" data-act="concluir" ${pend.length ? 'disabled' : ''}>Concluir conferência</button>`);
   const thumbs = list => list.length ? `<div class="thumbs">${list.map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"><button class="x" data-act="rmfoto" data-id="${f.id}">×</button></div>`).join('')}</div>` : '';
-  return `<div class="card"><h2>1 · Fotos (antes de mexer em qualquer coisa)</h2>
+  return `<div class="card"><h2>${rec.cancelado ? 'Foto da nota fiscal' : '1 · Fotos (antes de mexer em qualquer coisa)'}</h2>
     ${etapas(rec).map(e => { const fs = fotosDe(rec, e.k); return `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${fs.length ? 'done' : ''}">${fs.length ? '✓' : ''}</div><div class="t"><b>${esc(e.t)}</b><span>${esc(e.d)}</span></div><button class="btn sm" data-act="foto" data-k="${e.k}">📷</button></div>${thumbs(fs)}</div>`; }).join('')}
-    <div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${fotosDe(rec, 'extra').length ? 'done' : ''}">${fotosDe(rec, 'extra').length ? '✓' : ''}</div><div class="t"><b>Avarias / extras (opcional)</b><span>Danos, itens a mais, peça usada</span></div><button class="btn sec sm" data-act="foto" data-k="extra">📷</button></div>${thumbs(fotosDe(rec, 'extra'))}</div>
-    <div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${rec.video ? 'done' : ''}">${rec.video ? '✓' : ''}</div><div class="t"><b>Vídeo da abertura (recomendado)</b><span>Grave a caixa sendo aberta, mostrando a etiqueta</span></div><button class="btn sec sm" data-act="video">🎥</button></div>
-    ${rec.video ? `<div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video><button class="x" data-act="rmvideo">×</button></div></div>` : ''}</div></div>
-  <div class="card"><h2>2 · Conferência dos itens</h2>
+    <div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${fotosDe(rec, 'extra').length ? 'done' : ''}">${fotosDe(rec, 'extra').length ? '✓' : ''}</div><div class="t"><b>${rec.cancelado ? 'Outras fotos (opcional)' : 'Avarias / extras (opcional)'}</b><span>${rec.cancelado ? 'Qualquer foto que ajude' : 'Danos, itens a mais, peça usada'}</span></div><button class="btn sec sm" data-act="foto" data-k="extra">📷</button></div>${thumbs(fotosDe(rec, 'extra'))}</div>
+    ${rec.cancelado ? '' : `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="step"><div class="dot ${rec.video ? 'done' : ''}">${rec.video ? '✓' : ''}</div><div class="t"><b>Vídeo da abertura (recomendado)</b><span>Grave a caixa sendo aberta, mostrando a etiqueta</span></div><button class="btn sec sm" data-act="video">🎥</button></div>
+    ${rec.video ? `<div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video><button class="x" data-act="rmvideo">×</button></div></div>` : ''}</div>`}</div>
+  ${rec.cancelado ? `<div class="card"><h2>Pedido cancelado antes de enviar</h2><p class="note" style="margin:0">NF ${esc(rec.nf)} emitida em ${esc(fmtEmTxt(rec.nfEmissao))}. Não é preciso conferir os itens: fotografe a nota fiscal e conclua. A verificação confirma a nota de devolução e as alterações no pedido.</p>
+    ${rec.itens.map(i => `<div class="li"><div class="t"><b>${esc(i.cod)}</b><span>${esc(i.desc)} · qtd ${i.qtdEsp}</span></div></div>`).join('')}</div>` : `<div class="card"><h2>2 · Conferência dos itens</h2>
     ${rec.itens.map((it, i) => it.naoIdent ? `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>Produto sem identificação</b><div class="note">Será identificado na verificação. Descreva o que vê, se quiser.</div><textarea data-f="obs" data-i="${i}" placeholder="Ex.: caixa Yamaha, sem etiqueta">${esc(it.obs || '')}</textarea></div>` : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado: ${it.qtdEsp}</div>
       <div class="seg">${STATUS.map(s => `<button class="${it.status === s[0] ? 'on ' + s[2] : ''}" data-act="status" data-i="${i}" data-v="${s[0]}">${s[1]}</button>`).join('')}</div>
       ${it.status ? `<label>Quantidade recebida</label><input type="number" min="0" inputmode="numeric" value="${it.qtdRec ?? ''}" data-f="qtdRec" data-i="${i}">
-      <label>Observação ${it.status !== 'ok' ? '(obrigatória)' : '(opcional)'}</label><textarea data-f="obs" data-i="${i}" placeholder="Ex.: veio peça de outro modelo">${esc(it.obs || '')}</textarea>` : ''}</div>`).join('')}</div>
+      <label>Observação ${it.status !== 'ok' ? '(obrigatória)' : '(opcional)'}</label><textarea data-f="obs" data-i="${i}" placeholder="Ex.: veio peça de outro modelo">${esc(it.obs || '')}</textarea>` : ''}</div>`).join('')}</div>`}
   <button class="btn sec" style="margin-bottom:120px" data-act="excluir">Descartar esta abertura</button>`;
 };
 
 function protocolo(rec) {
   const dv = rec.itens.filter(i => i.status && i.status !== 'ok');
   const linhas = rec.itens.map(i => `- ${i.cod}${i.desc ? ' (' + i.desc + ')' : ''}: esperado ${i.qtdEsp}, recebido ${i.qtdRec ?? '-'} → ${STLABEL[i.status] || 'não conferido'}${i.obs ? '. ' + i.obs : ''}`);
-  return `SOLICITAÇÃO DE ANÁLISE DE DEVOLUÇÃO\nPedido: ${rec.pedido || 'NÃO IDENTIFICADO'}${rec.pedidoMkt ? ' | Pedido marketplace ' + rec.pedidoMkt : ''}${rec.nf ? ' | NF ' + rec.nf : ''}${rec.rastreio ? ' | Rastreio ' + rec.rastreio : ''} | ${rec.marketplace}\nMotivo da devolução: ${rec.motivo || 'a definir na verificação'}${rec.motivoObs ? ' (' + rec.motivoObs + ')' : ''}\nRecebida e aberta em ${fmtDT(rec.criadaEm)} por ${rec.operador}\n\nResultado da conferência: ${dv.length ? 'DIVERGÊNCIA ENCONTRADA' : 'sem divergências'}\n${linhas.join('\n')}${rec.verif ? `\n\nVerificação em ${fmtDT(rec.verif.em)} por ${rec.verif.por}: ${rec.verif.resultado === 'ok' ? 'voltou como esperado' : 'PROBLEMA'}${rec.verif.obs ? '. ' + rec.verif.obs : ''}${rec.verif.ajuste ? `\nAjuste do anúncio (${rec.verif.ajuste.tipo})${rec.verif.ajuste.feito ? ': anúncio ajustado. ' + rec.verif.ajuste.alterado : ': aguardando ajuste'}` : ''}` : ''}\n\nEvidências: ${rec.fotos.length} fotos com data/hora${rec.video ? ' e vídeo da abertura' : ''} (embalagem fechada, etiqueta, conteúdo aberto e peças).`;
+  return `SOLICITAÇÃO DE ANÁLISE DE DEVOLUÇÃO\nPedido: ${rec.pedido || 'NÃO IDENTIFICADO'}${rec.pedidoMkt ? ' | Pedido marketplace ' + rec.pedidoMkt : ''}${rec.nf ? ' | NF ' + rec.nf : ''}${rec.rastreio ? ' | Rastreio ' + rec.rastreio : ''} | ${rec.marketplace}\nMotivo da devolução: ${rec.motivo || 'a definir na verificação'}${rec.motivoObs ? ' (' + rec.motivoObs + ')' : ''}\n${rec.cancelado ? 'Tipo: pedido cancelado antes de enviar (NF emitida em ' + fmtEmTxt(rec.nfEmissao) + ')\n' : ''}Recebida e aberta em ${fmtDT(rec.criadaEm)} por ${rec.operador}\n\nResultado da conferência: ${dv.length ? 'DIVERGÊNCIA ENCONTRADA' : 'sem divergências'}\n${linhas.join('\n')}${rec.verif ? `\n\nVerificação em ${fmtDT(rec.verif.em)} por ${rec.verif.por}: ${rec.cancelado ? 'cancelado antes de enviar; nota de devolução emitida e pedido alterado' : rec.verif.resultado === 'ok' ? 'voltou como esperado' : 'PROBLEMA'}${rec.verif.obs ? '. ' + rec.verif.obs : ''}${rec.verif.ajuste ? `\nAjuste do anúncio (${rec.verif.ajuste.tipo})${rec.verif.ajuste.feito ? ': anúncio ajustado. ' + rec.verif.ajuste.alterado : ': aguardando ajuste'}` : ''}` : ''}\n\nEvidências: ${rec.fotos.length} fotos com data/hora${rec.video ? ' e vídeo da abertura' : ''} (embalagem fechada, etiqueta, conteúdo aberto e peças).`;
 }
 
 V.detail = () => {
@@ -445,8 +499,8 @@ V.detail = () => {
     <label class="chk"><input type="checkbox" data-act="ajtoggle" ${A_.ok ? 'checked' : ''}> Anúncio ajustado</label>
     ${A_.ok ? `<label>O que foi alterado</label><textarea id="ajalt" placeholder="Ex.: incluída a compatibilidade com a XTZ 150 2019">${esc(A_.alt)}</textarea>` : ''}`}</div>`;
   const ks = [...new Set(rec.fotos.map(f => f.etapa))];
-  const naoId = rec.itens.some(i => i.naoIdent);
-  const identCard = v ? '' : `<div class="card"><h2>${naoId ? 'Identificar o pedido' : 'Identificação do pedido'}</h2>
+  const naoId = rec.itens.some(i => i.naoIdent), canc = !!rec.cancelado;
+  const identCard = (v || canc) ? '' : `<div class="card"><h2>${naoId ? 'Identificar o pedido' : 'Identificação do pedido'}</h2>
     ${naoId ? '<p class="pend">Aberto sem identificação. Descubra o pedido pelas fotos, etiqueta ou NF e preencha abaixo.</p>' : ''}
     <label>Pedido (Magazord ou marketplace)</label><input id="ipd" value="${esc(rec.pedido)}" autocomplete="off">
     <div class="row"><div><label>NF</label><input id="inf" value="${esc(rec.nf || '')}" autocomplete="off"></div><div><label>Rastreio</label><input id="irt" value="${esc(rec.rastreio || '')}" autocomplete="off"></div></div>
@@ -454,16 +508,22 @@ V.detail = () => {
     <h2 style="margin-top:16px">Adicionar produto manualmente</h2>
     <div class="row"><input id="iic" placeholder="Código"><input id="iiq" type="number" min="1" value="1" style="max-width:80px"></div>
     <input id="iid" placeholder="Descrição (opcional)" style="margin-top:8px"><button class="btn sec" style="margin-top:8px" data-act="idadd">Adicionar</button></div>`;
-  const confCard = (!v && rec.itens.some(i => !i.naoIdent && !i.status)) ? `<div class="card"><h2>Conferir itens identificados</h2>${rec.itens.map((it, i) => (it.naoIdent || it.status) ? '' : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado ${it.qtdEsp}</div><div class="seg">${STATUS.map(x => `<button data-act="status" data-i="${i}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div></div>`).join('')}</div>` : '';
-  return `<div class="card"><span class="badge ${rec.divergencia ? 'bad' : 'ok'}">${rec.divergencia ? 'Divergência na abertura' : 'Abertura sem divergência'}</span>
+  const confCard = (!v && !canc && rec.itens.some(i => !i.naoIdent && !i.status)) ? `<div class="card"><h2>Conferir itens identificados</h2>${rec.itens.map((it, i) => (it.naoIdent || it.status) ? '' : `<div style="padding:12px 0;border-top:1px solid var(--line)"><b>${esc(it.cod)}</b><div class="note">${esc(it.desc)} · esperado ${it.qtdEsp}</div><div class="seg">${STATUS.map(x => `<button data-act="status" data-i="${i}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div></div>`).join('')}</div>` : '';
+  return `<div class="card">${canc ? `<span class="badge warn">Cancelado antes de enviar</span><p class="note" style="margin:6px 0 0">NF emitida em ${esc(fmtEmTxt(rec.nfEmissao))}</p>` : `<span class="badge ${rec.divergencia ? 'bad' : 'ok'}">${rec.divergencia ? 'Divergência na abertura' : 'Abertura sem divergência'}</span>`}
     <p style="margin:8px 0 0"><b>${esc(nome(rec))}${rec.pedido && rec.nf ? ' · NF ' + esc(rec.nf) : ''}${rec.rastreio ? ' · Rastreio ' + esc(rec.rastreio) : ''}</b>${rec.pedidoMkt && rec.pedidoMkt !== nome(rec) ? '<br><span class="note">Pedido no marketplace: ' + esc(rec.pedidoMkt) + '</span>' : ''}<br>${esc(rec.marketplace)} · ${fmtDT(rec.criadaEm)} · aberta por ${esc(rec.operador)}</p>
     ${rec.pastaUrl ? `<p style="margin:8px 0 0"><a href="${esc(rec.pastaUrl)}" target="_blank" rel="noopener">Abrir pasta no Drive</a></p>` : ''}<p style="margin:8px 0 0"><span class="note">Motivo da devolução</span><br><b>${esc(rec.motivo || 'A definir na verificação')}</b>${rec.motivoObs ? '<br>' + esc(rec.motivoObs) : ''}</p></div>
-  <div class="card"><h2>Itens recebidos</h2>${rec.itens.map(i => `<div class="li"><div class="t"><b>${esc(i.cod)}</b><span>${esc(i.desc)} · esperado ${i.qtdEsp} · recebido ${i.qtdRec ?? '-'}${i.obs ? ' · ' + esc(i.obs) : ''}</span></div><span class="badge ${i.naoIdent ? 'warn' : i.status === 'ok' ? 'ok' : 'bad'}">${esc(i.naoIdent ? 'A identificar' : STLABEL[i.status] || '-')}</span></div>`).join('')}</div>
+  <div class="card"><h2>Itens recebidos</h2>${rec.itens.map(i => `<div class="li"><div class="t"><b>${esc(i.cod)}</b><span>${esc(i.desc)} · esperado ${i.qtdEsp} · recebido ${i.qtdRec ?? '-'}${i.obs ? ' · ' + esc(i.obs) : ''}</span></div><span class="badge ${i.naoIdent || canc ? 'warn' : i.status === 'ok' ? 'ok' : 'bad'}">${esc(canc ? 'Sem conferência' : i.naoIdent ? 'A identificar' : STLABEL[i.status] || '-')}</span></div>`).join('')}</div>
   <div class="card"><h2>Evidências da abertura</h2>${!rec.video && rec.temVideo ? '<p class="note">O vídeo da abertura está no celular de origem.</p>' : ''}${ks.map(k => `<b style="font-size:14px">${esc(labelEtapa(rec, k))}</b><div class="thumbs" style="margin-bottom:12px">${fotosDe(rec, k).map(f => `<div class="th"><img src="${urlOf(f)}" data-act="ver" data-id="${f.id}"></div>`).join('')}</div>`).join('')}
     ${rec.video ? `<b style="font-size:14px">Vídeo da abertura</b><div class="thumbs"><div class="th"><video src="${urlOf(rec.video)}" muted data-act="vervideo"></video></div></div>` : ''}</div>
   ${identCard}${confCard}${ajCard}
-  ${v ? `<div class="card"><h2>Verificação</h2><span class="badge ${v.resultado === 'ok' ? 'ok' : 'bad'}">${v.resultado === 'ok' ? 'Voltou como esperado' : 'Problema'}</span>
-    <p style="margin:8px 0 0">${fmtDT(v.em)} · por ${esc(v.por)}<br>Destino: <b>${esc(v.destino)}</b>${v.obs ? '<br>' + esc(v.obs) : ''}</p></div>` : `<div class="card"><h2>Verificação</h2>
+  ${v ? `<div class="card"><h2>Verificação</h2><span class="badge ${v.resultado === 'ok' ? 'ok' : 'bad'}">${canc ? 'Cancelado antes de enviar' : v.resultado === 'ok' ? 'Voltou como esperado' : 'Problema'}</span>
+    ${canc ? `<p style="margin:8px 0 0">✓ Nota de devolução emitida<br>✓ Alterações no pedido feitas</p>` : ''}<p style="margin:8px 0 0">${fmtDT(v.em)} · por ${esc(v.por)}<br>Destino: <b>${esc(v.destino)}</b>${v.obs ? '<br>' + esc(v.obs) : ''}</p></div>` : `<div class="card"><h2>Verificação</h2>
+    ${canc ? `<label>Verificado por</label><input id="vpor" value="${esc(vf.por)}" placeholder="Seu nome" ${cfg.user ? 'readonly' : ''}>
+    <label>Motivo da devolução</label><div class="note" style="color:var(--ink);font-weight:600">CANCELADO ANTES DE ENVIAR</div>
+    <label>Destino da peça</label><div class="note" style="color:var(--ink);font-weight:600">Reestoque (voltou ok)</div>
+    <label class="chk"><input type="checkbox" data-act="vchk" data-k="nfDev" ${vf.nfDev ? 'checked' : ''}> Nota de devolução emitida</label>
+    <label class="chk"><input type="checkbox" data-act="vchk" data-k="pedAlt" ${vf.pedAlt ? 'checked' : ''}> Alterações no pedido feitas</label>
+    <label>Observação (opcional)</label><textarea id="vobs" placeholder="Algo que deva ficar registrado">${esc(vf.obs)}</textarea></div>` : `
     ${rec.divergencia ? '<p class="pend">Na abertura foi registrada divergência. Confira as fotos acima.</p>' : ''}
     <label>Verificado por</label><input id="vpor" value="${esc(vf.por)}" placeholder="Seu nome" ${cfg.user ? 'readonly' : ''}>
     <label>Motivo da devolução</label><select id="vmot"><option value="">Selecione o motivo</option>${motOpts.map(m => `<option ${vf.motivo === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
@@ -473,7 +533,7 @@ V.detail = () => {
     <label>Observação ${vf.resultado === 'problema' ? '(obrigatória)' : '(opcional)'}</label><textarea id="vobs" placeholder="O que foi conferido e o que está diferente">${esc(vf.obs)}</textarea>
     <label class="chk"><input type="checkbox" data-act="vajtoggle" ${vf.ajuste ? 'checked' : ''}> O anúncio precisa de ajuste ou correção</label>
     ${vf.ajuste ? `<label>Tipo de ajuste</label><input id="vajt" list="ajsug" value="${esc(vf.ajTipo)}" placeholder="Escolha ou digite" autocomplete="off"><datalist id="ajsug">${AJ_SUG.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-    <label>Observação do ajuste</label><textarea id="vajo" placeholder="O que precisa ser corrigido no anúncio">${esc(vf.ajObs)}</textarea>` : ''}</div>`}
+    <label>Observação do ajuste</label><textarea id="vajo" placeholder="O que precisa ser corrigido no anúncio">${esc(vf.ajObs)}</textarea>` : ''}</div>`}`}
   <div class="card"><h2>Texto para o protocolo</h2><pre id="prot">${esc(protocolo(rec))}</pre><button class="btn sec" data-act="copiar">Copiar texto</button>
     ${v && !ajPend ? '' : '<button class="btn sec" style="margin-top:8px" data-act="exportar">Exportar pacote de evidências (ZIP)</button>'}</div>
   ${isAdmin() ? '<button class="btn danger" style="margin-bottom:80px" data-act="excluir">Excluir esta devolução</button>' : ''}`;
@@ -570,7 +630,7 @@ const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
 function csvRows(recs) {
   const h = ['Data abertura', 'Pedido', 'Pedido marketplace', 'NF', 'Rastreio', 'Marketplace', 'Motivo', 'Aberta por', 'Item', 'Descrição', 'Esperado', 'Recebido', 'Resultado na abertura', 'Obs abertura', 'Fotos', 'Situação', 'Verificada por', 'Data verificação', 'Resultado verificação', 'Destino', 'Obs verificação', 'Ajuste do anúncio', 'Tipo de ajuste', 'Obs do ajuste', 'O que foi alterado', 'Data do ajuste'];
   const rows = [h];
-  recs.forEach(r => r.itens.forEach(i => rows.push([fmtDT(r.criadaEm), r.pedido || 'NÃO IDENTIFICADO', r.pedidoMkt || '', r.nf || '', r.rastreio || '', r.marketplace, r.motivo || '', r.operador, i.cod, i.desc, i.qtdEsp, i.qtdRec ?? '', STLABEL[i.status] || 'Não conferido', i.obs || '', r.fotos.length,
+  recs.forEach(r => r.itens.forEach(i => rows.push([fmtDT(r.criadaEm), r.pedido || 'NÃO IDENTIFICADO', r.pedidoMkt || '', r.nf || '', r.rastreio || '', r.marketplace, r.motivo || '', r.operador, i.cod, i.desc, i.qtdEsp, i.qtdRec ?? '', (r.cancelado ? 'Sem conferência' : STLABEL[i.status]) || 'Não conferido', i.obs || '', r.fotos.length,
     SITLAB[estado(r)], r.verif ? r.verif.por : '', r.verif ? fmtDT(r.verif.em) : '', r.verif ? (r.verif.resultado === 'ok' ? 'Como esperado' : 'Problema') : '', r.verif ? r.verif.destino : '', r.verif ? r.verif.obs : '',
     ...(r.verif && r.verif.ajuste ? [r.verif.ajuste.feito ? 'Ajustado' : 'Pendente', r.verif.ajuste.tipo, r.verif.ajuste.obs || '', r.verif.ajuste.alterado || '', r.verif.ajuste.feito ? fmtDT(r.verif.ajuste.em) : ''] : ['', '', '', '', ''])]))); 
   return '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
@@ -604,9 +664,9 @@ async function srv(body) {
 }
 function dadosRegistro(rec) {
   return { id: rec.id, criadaEm: rec.criadaEm, pedido: rec.pedido || 'NÃO IDENTIFICADO', pedidoMkt: rec.pedidoMkt || '', nf: rec.nf || '', rastreio: rec.rastreio || '', marketplace: rec.marketplace, motivo: rec.motivo || '', motivoObs: rec.motivoObs || '', operador: rec.operador,
-    nFotos: rec.fotos.length, situacao: SITLAB[estado(rec)],
-    itens: rec.itens.map(i => ({ cod: i.cod, desc: i.desc || '', qtdEsp: i.qtdEsp, qtdRec: i.qtdRec ?? '', resultado: i.naoIdent ? 'A identificar' : (STLABEL[i.status] || 'Não conferido'), obs: i.obs || '' })),
-    verif: rec.verif ? { por: rec.verif.por, em: rec.verif.em, resultado: rec.verif.resultado === 'ok' ? 'Como esperado' : 'Problema', destino: rec.verif.destino, obs: rec.verif.obs,
+    nFotos: rec.fotos.length, situacao: SITLAB[estado(rec)], tipo: rec.cancelado ? 'Cancelado antes de enviar' : '', nfEmissao: rec.cancelado ? fmtEmTxt(rec.nfEmissao) : '',
+    itens: rec.itens.map(i => ({ cod: i.cod, desc: i.desc || '', qtdEsp: i.qtdEsp, qtdRec: i.qtdRec ?? '', resultado: rec.cancelado ? 'Sem conferência' : i.naoIdent ? 'A identificar' : (STLABEL[i.status] || 'Não conferido'), obs: i.obs || '' })),
+    verif: rec.verif ? { por: rec.verif.por, em: rec.verif.em, resultado: rec.cancelado ? 'Não se aplica' : rec.verif.resultado === 'ok' ? 'Como esperado' : 'Problema', nfDev: rec.verif.nfDev ? 'Sim' : '', pedAlt: rec.verif.pedAlt ? 'Sim' : '', destino: rec.verif.destino, obs: rec.verif.obs,
       ajuste: rec.verif.ajuste ? (rec.verif.ajuste.feito ? 'Ajustado' : 'Pendente') : '', ajTipo: rec.verif.ajuste ? rec.verif.ajuste.tipo : '', ajObs: rec.verif.ajuste ? (rec.verif.ajuste.obs || '') : '', ajAlterado: rec.verif.ajuste ? (rec.verif.ajuste.alterado || '') : '', ajEm: rec.verif.ajuste && rec.verif.ajuste.feito ? rec.verif.ajuste.em : '' } : null };
 }
 function jsonRegistro(rec) {
@@ -788,6 +848,7 @@ const A = {
   },
   camrefazer() { CAM.blob = null; camBarra(false); },
   camusar() { const b = CAM.blob, r = CAM.res; CAM.res = null; closeModal(); if (r) r(b); },
+  vchk(d, el) { syncVf(); S.vf[d.k] = !!el.checked; },
   vajtoggle(d, el) { syncVf(); S.vf.ajuste = !!el.checked; render(true); },
   ajtoggle(d, el) { syncVf(); S.aj.ok = !!el.checked; render(true); },
   async confirmarajuste() {
@@ -803,8 +864,9 @@ const A = {
   vrot(d) { VW.r = (VW.r + +d.v) % 360; vwApply(); },
   vreset() { Object.assign(VW, { z: 1, r: 0, x: 0, y: 0 }); vwApply(); },
   vnav(d) { if (VW.list.length > 1) vwShow(VW.i + +d.v); },
-  novo() { S.draft = { operador: cfg.operador || '', marketplace: MPS[0], pedido: '', pedidoMkt: '', nf: '', rastreio: '', semId: false, motivo: '', motivoObs: '', itens: [], demo: false }; go('new'); },
-  mp(d) { syncDraft(); S.draft.marketplace = d.v; render(); },
+  novo() { S.draft = { cancelado: false, pedirEmissao: false, nfEmissao: '', erroCanc: '', operador: cfg.operador || '', marketplace: MPS[0], pedido: '', pedidoMkt: '', nf: '', rastreio: '', semId: false, motivo: '', motivoObs: '', itens: [], demo: false }; go('new'); },
+  mp(d) { syncDraft(); S.draft.marketplace = d.v; S.draft.mpManual = true; render(); },
+  canc() { syncDraft(); const d = S.draft; d.cancelado = !d.cancelado; d.erroCanc = ''; d.pedirEmissao = false; if (d.cancelado) { d.marketplace = ''; d.semId = false; d.itens = []; d.demo = false; } else d.marketplace = MPS[0]; render(); },
   scan, buscar: buscarItens,
   additem() {
     syncDraft(); const c = $('#ic').value.trim(); if (!c) return toast('Informe o código do item.');
@@ -816,6 +878,7 @@ const A = {
   async iniciar() {
     syncDraft(); const d = S.draft;
     if (!d.operador.trim()) return toast('Informe quem está abrindo.');
+    if (d.cancelado) return iniciarCancelado(d);
     if (!d.pedido.trim() && !(d.nf || '').trim() && !(d.rastreio || '').trim() && !d.semId) return toast('Informe um identificador ou marque "Não consigo identificar o pedido".');
     if (!d.itens.length) { if (!d.semId) return toast('Adicione ao menos um item ou marque "Não consigo identificar".'); d.itens = [{ cod: 'A IDENTIFICAR', desc: 'Produto recebido (identificar na verificação)', qtdEsp: 1, naoIdent: true }]; }
     cfg.operador = d.operador.trim(); saveCfg();
@@ -836,7 +899,7 @@ const A = {
   async status(d) { syncVf(); const it = S.rec.itens[+d.i]; it.status = d.v; if (d.v === 'ok') it.qtdRec = it.qtdEsp; else if (d.v === 'faltando') it.qtdRec = 0; await put(S.rec); render(); },
   async concluir() {
     if (pendencias(S.rec).length) return;
-    S.rec.status = 'concluida'; S.rec.concluidaEm = new Date().toISOString(); S.rec.divergencia = S.rec.itens.some(i => !i.naoIdent && i.status !== 'ok');
+    S.rec.status = 'concluida'; S.rec.concluidaEm = new Date().toISOString(); S.rec.divergencia = S.rec.cancelado ? false : S.rec.itens.some(i => !i.naoIdent && i.status !== 'ok');
     tocar(S.rec); await put(S.rec); toast(S.rec.divergencia ? 'Divergência registrada. Enviada para verificação.' : 'Enviada para verificação.'); S.rec = null; S.tab = 'verificar'; go('home'); sincronizarTodos();
   },
   ver(d) {
@@ -898,6 +961,15 @@ const A = {
   vres(d) { syncVf(); S.vf.resultado = d.v; render(); },
   async confirmarverif() {
     syncVf(); syncIdent(); const v = S.vf;
+    if (S.rec.cancelado) {
+      if (!v.por.trim()) return toast('Informe quem está verificando.');
+      if (!v.nfDev) return toast('Confirme que a nota de devolução foi emitida.');
+      if (!v.pedAlt) return toast('Confirme que as alterações no pedido foram feitas.');
+      S.rec.motivo = 'CANCELADO ANTES DE ENVIAR'; S.rec.divergencia = false;
+      S.rec.verif = { por: v.por.trim(), em: new Date().toISOString(), resultado: 'ok', destino: 'Reestoque (voltou ok)', obs: v.obs.trim(), nfDev: true, pedAlt: true };
+      cfg.operador = cfg.operador || v.por.trim(); saveCfg();
+      tocar(S.rec); await put(S.rec); toast('Verificação registrada.'); S.rec = null; S.vf = null; S.aj = null; go('home'); sincronizarTodos(); return;
+    }
     if (S.rec.itens.some(i => i.naoIdent)) return toast('Identifique o pedido ou adicione os produtos antes de confirmar.');
     if (S.rec.itens.some(i => !i.status)) return toast('Confira todos os itens identificados.');
     if (!v.por.trim()) return toast('Informe quem está verificando.');
@@ -921,7 +993,19 @@ const A = {
   },
   salvarcfg() { const c = $('#cop'); if (c) cfg.operador = c.value.trim(); const u = $('#csu').value.trim(); if (u !== (cfg.syncUrl || '')) { cfg.syncUrl = u; cfg.sessao = ''; cfg.user = null; } saveCfg(); sincronizarTodos(); toast('Salvo.'); go('home'); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && A[b.dataset.act]) A[b.dataset.act](b.dataset, b); });
+const NOBUSY = new Set(['foto', 'video', 'atualizarbase', 'excluir', 'copiar', 'exportar']);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || !A[b.dataset.act]) return;
+  if (b.classList.contains('busy')) return;
+  try { navigator.vibrate && navigator.vibrate(15); } catch (_) {}
+  let r; try { r = A[b.dataset.act](b.dataset, b); } catch (err) { console.error(err); return; }
+  if (r && typeof r.then === 'function' && !NOBUSY.has(b.dataset.act) && b.tagName === 'BUTTON') {
+    const html = b.innerHTML, big = b.classList.contains('btn') && !b.classList.contains('sm');
+    b.classList.add('busy'); b.innerHTML = '<span class="sp"></span>' + (big ? 'Aguarde…' : (b.textContent.length < 4 ? '' : 'Aguarde…'));
+    const fim = () => { if (b.isConnected) { b.classList.remove('busy'); b.innerHTML = html; } };
+    r.then(fim, fim);
+  }
+});
 document.addEventListener('input', async e => {
   const t = e.target; if (!t.dataset || !t.dataset.f || !S.rec) return;
   const it = S.rec.itens[+t.dataset.i]; it[t.dataset.f] = t.dataset.f === 'qtdRec' ? (t.value === '' ? null : +t.value) : t.value;
